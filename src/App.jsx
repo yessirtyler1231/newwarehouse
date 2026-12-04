@@ -2,27 +2,84 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Layers,
   Search,
+  Shield,
   User,
+  Bell,
   MapPin,
   X,
   Package,
+  Flag,
+  Clock,
   Plus,
+  Download,
+  Edit3,
+  Trash2,
+  Check,
+  AlertTriangle,
+  ArrowUpDown,
   RefreshCw,
-  Truck,
-  Bluetooth,
+  Users,
+  Activity,
+  CheckSquare,
+  BarChart2,
   Printer,
+  Calendar,
+  Send,
+  Sliders,
   ZoomIn,
   ZoomOut,
   Maximize2,
-  CheckSquare,
-  BarChart2,
+  CheckCircle,
+  AlertCircle,
   FileText,
-  Activity,
-  Bell,
   Scan,
-  Users,
-  AlertTriangle
+  ArrowRight,
+  ShoppingBag,
+  Truck,
+  Globe,
+  Wifi,
+  WifiOff,
+  ExternalLink,
+  Tag
 } from 'lucide-react';
+
+// ============================================================================
+// BARCODE SVG GENERATOR (Code-128 / ITF Pattern Simulator)
+// ============================================================================
+function BarcodeSvg({ value, width = 220, height = 70 }) {
+  const bars = useMemo(() => {
+    let hash = 0;
+    const str = String(value || 'RACKFLOW');
+    for (let i = 0; i < str.length; i++) {
+      hash = (hash << 5) - hash + str.charCodeAt(i);
+      hash |= 0;
+    }
+    const pattern = [];
+    // Generate pseudorandom distinct barcode bars from string hash
+    let currentX = 10;
+    for (let i = 0; i < 28; i++) {
+      const w = (Math.abs(hash + i * 17) % 3) + 1; // 1, 2, or 3 px wide
+      const space = (Math.abs(hash + i * 31) % 3) + 1;
+      pattern.push({ x: currentX, width: w });
+      currentX += w + space;
+    }
+    return pattern;
+  }, [value]);
+
+  return (
+    <div className="flex flex-col items-center bg-white p-2 rounded border border-slate-200 select-none">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-hidden">
+        <rect width={width} height={height} fill="#ffffff" />
+        {bars.map((bar, idx) => (
+          <rect key={idx} x={bar.x * 2.2} y="8" width={bar.width * 2} height={height - 24} fill="#0f172a" />
+        ))}
+        <text x={width / 2} y={height - 6} fontSize="11" fontFamily="monospace" fontWeight="bold" textAnchor="middle" fill="#0f172a">
+          {value}
+        </text>
+      </svg>
+    </div>
+  );
+}
 
 // ============================================================================
 // INITIAL DATA & STRUCTURES
@@ -63,7 +120,7 @@ const INITIAL_PRODUCTS = [
     unit: 'boxes',
     low_stock_threshold: 20,
     expiryDate: '2028-12-31',
-    notes: 'AAA grade Orca coating'
+    notes: 'AAA grade Orca coating, dishwasher safe'
   },
   {
     id: 'p-2',
@@ -78,7 +135,7 @@ const INITIAL_PRODUCTS = [
     unit: 'pcs',
     low_stock_threshold: 15,
     expiryDate: '',
-    notes: 'Soft cotton blend'
+    notes: 'Soft touch cotton blend'
   },
   {
     id: 'p-3',
@@ -124,70 +181,94 @@ const INITIAL_PRODUCTS = [
     low_stock_threshold: 30,
     expiryDate: '',
     notes: '100% polyester canvas'
+  },
+  {
+    id: 'p-8',
+    name: '15oz Heavyweight White Ceramic Mug (Case of 24)',
+    sku: 'MUG-15W-HVY',
+    barcode: '885012345608',
+    category: 'Drinkware',
+    isle: 'B',
+    shelf: 'B-2',
+    quantity: 44,
+    maxCapacity: 80,
+    unit: 'boxes',
+    low_stock_threshold: 15,
+    expiryDate: '',
+    notes: 'Requires 15oz heater wrap'
+  },
+  {
+    id: 'p-9',
+    name: '20oz Skinny Straight Stainless Tumbler + Straw',
+    sku: 'TUM-20S-WHT',
+    barcode: '885012345609',
+    category: 'Drinkware',
+    isle: 'B',
+    shelf: 'B-4',
+    quantity: 12,
+    maxCapacity: 60,
+    unit: 'pcs',
+    low_stock_threshold: 18,
+    expiryDate: '',
+    notes: 'Low stock - reorder triggered'
   }
 ];
 
-const INITIAL_USERS = [
-  { id: 'u-admin', name: 'Sarah Jenkins', role: 'Admin', title: 'Warehouse Operations Manager' },
-  { id: 'u-sup', name: 'Marcus Vance', role: 'Supervisor', title: 'Shift Supervisor' },
-  { id: 'u-staff-1', name: 'Liam Carter', role: 'Warehouse Staff', title: 'Picking & Packing Associate' }
-];
-
-const INITIAL_TOTES = [
-  { id: 'TOTE-01', status: 'Active Picking', assignedOrder: 'SH-9921', itemsCount: 4, scannedSku: 'MUG-11W-ORCA' },
-  { id: 'TOTE-02', status: 'Ready for Packing', assignedOrder: 'EB-4410', itemsCount: 2, scannedSku: 'TEX-BBY-612' },
-  { id: 'TOTE-03', status: 'Empty / Staged', assignedOrder: 'None', itemsCount: 0, scannedSku: '' }
+const INITIAL_CHANNELS = [
+  { id: 'shop-1', name: 'Shopify Store (Main US)', type: 'Shopify', status: 'Connected', storeUrl: 'rackflow-store.myshopify.com', autoSync: true, lastSynced: '2026-06-06 10:14', ordersPending: 3 },
+  { id: 'ebay-1', name: 'eBay Global Marketplace', type: 'eBay', status: 'Connected', storeUrl: 'ebay.com/str/rackflow', autoSync: true, lastSynced: '2026-06-06 09:55', ordersPending: 2 }
 ];
 
 const INITIAL_ORDERS = [
-  {
-    id: 'ord-1',
-    platform: 'Shopify',
-    orderNumber: 'SH-9921',
-    customerName: 'Emily Watson',
-    items: [{ sku: 'MUG-11W-ORCA', name: '11oz Orca White Sublimation Mug', qty: 2 }],
-    shippingAddress: '42 Wallaby Way, Sydney, Australia',
-    shippingService: 'FedEx Express (4x6 Thermal)',
-    status: 'Ready to Ship'
-  },
-  {
-    id: 'ord-2',
-    platform: 'eBay',
-    orderNumber: 'EB-4410',
-    customerName: 'Jonathan Davis',
-    items: [{ sku: 'TEX-BBY-612', name: 'Sublimation Baby Bodysuit', qty: 1 }],
-    shippingAddress: '10 Downing Street, London, UK',
-    shippingService: 'Royal Mail Tracked 24 (6x4 Thermal)',
-    status: 'Pending Pick'
-  }
+  { id: 'ord-101', channel: 'Shopify', orderNumber: '#1094', customer: 'Acme Graphics Ltd', items: [{ sku: 'MUG-11W-ORCA', qty: 4 }], status: 'Unfulfilled', carrier: 'FedEx', shippingService: 'Ground Home', total: 180.00, address: '742 Evergreen Terrace, Springfield, OR 97477' },
+  { id: 'ord-102', channel: 'eBay', orderNumber: '#15-99211', customer: 'Johnathan Smith', items: [{ sku: 'PHN-IP16P', qty: 1 }, { sku: 'TEX-TOT-3842', qty: 2 }], status: 'Unfulfilled', carrier: 'UPS', shippingService: 'Express Saver', total: 64.50, address: '124 Conch Street, Bikini Bottom, CA 90210' },
+  { id: 'ord-103', channel: 'Shopify', orderNumber: '#1095', customer: 'PrintCraft Studio', items: [{ sku: 'DTF-FLM-60', qty: 2 }], status: 'Processing', carrier: 'DHL', shippingService: 'Express Worldwide', total: 240.00, address: '55 Wall Street, New York, NY 10005' }
 ];
 
-const INITIAL_ACTIVITIES = [
-  { id: 'act-1', timestamp: '2026-06-06 09:12', userName: 'Liam Carter', action: 'Picked 4 units', sku: 'MUG-11W-ORCA', shelf: 'AA-1' },
-  { id: 'act-2', timestamp: '2026-06-06 08:50', userName: 'Sarah Jenkins', action: 'Delivered stock 50 boxes', sku: 'MUG-11W-ORCA', shelf: 'AA-1' }
-];
-
-const INITIAL_NOTIFICATIONS = [
-  { id: 'notif-1', type: 'LOW_STOCK', title: 'Low Stock Alert', message: 'TUM-20S-WHT has fallen below threshold.', timestamp: '2026-06-06 09:30', read: false }
+const INITIAL_USERS = [
+  { id: 'u-admin', name: 'Sarah Jenkins', role: 'Admin', title: 'Warehouse Operations Manager', lastLogin: '2026-06-06 08:30' },
+  { id: 'u-sup', name: 'Marcus Vance', role: 'Supervisor', title: 'Shift Supervisor', lastLogin: '2026-06-06 09:00' },
+  { id: 'u-staff-1', name: 'Liam Carter', role: 'Warehouse Staff', title: 'Picking & Packing Associate', lastLogin: '2026-06-06 07:45' }
 ];
 
 const STORAGE_KEYS = {
-  ISLES: 'rackflow_wms_isles_v6',
-  PRODUCTS: 'rackflow_wms_products_v6',
-  TOTES: 'rackflow_wms_totes_v6',
-  ORDERS: 'rackflow_wms_orders_v6',
-  USERS: 'rackflow_wms_users_v6',
-  ACTIVE_USER: 'rackflow_wms_active_user_v6',
-  ACTIVITIES: 'rackflow_wms_activities_v6',
-  NOTIFICATIONS: 'rackflow_wms_notifs_v6'
+  ISLES: 'rackflow_wms_isles_v5',
+  PRODUCTS: 'rackflow_wms_products_v5',
+  CHANNELS: 'rackflow_wms_channels_v5',
+  ORDERS: 'rackflow_wms_orders_v5',
+  USERS: 'rackflow_wms_users_v5',
+  ACTIVE_USER: 'rackflow_wms_active_user_v5',
+  ACTIVITIES: 'rackflow_wms_activities_v5',
+  NOTIFICATIONS: 'rackflow_wms_notifs_v5'
 };
 
 export default function App() {
-  const [users] = useState(INITIAL_USERS);
-  const [activeUserId, setActiveUserId] = useState('u-admin');
-  const currentUser = useMemo(() => users.find(u => u.id === activeUserId) || users[0], [users, activeUserId]);
+  const [users, setUsers] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.USERS);
+    return saved ? JSON.parse(saved) : INITIAL_USERS;
+  });
 
-  const [isles] = useState(() => {
+  const [activeUserId, setActiveUserId] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.ACTIVE_USER);
+    return saved || 'u-admin';
+  });
+
+  const currentUser = useMemo(
+    () => users.find((u) => u.id === activeUserId) || users[0],
+    [users, activeUserId]
+  );
+
+  const permissions = useMemo(() => {
+    const role = currentUser.role;
+    return {
+      isAdmin: role === 'Admin',
+      isSupervisor: role === 'Admin' || role === 'Supervisor',
+      canEdit: role === 'Admin' || role === 'Supervisor' || role === 'Warehouse Staff',
+      isReadOnly: role === 'Read Only'
+    };
+  }, [currentUser]);
+
+  const [isles, setIsles] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.ISLES);
     return saved ? JSON.parse(saved) : INITIAL_ISLES;
   });
@@ -197,9 +278,9 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
   });
 
-  const [totes, setTotes] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.TOTES);
-    return saved ? JSON.parse(saved) : INITIAL_TOTES;
+  const [channels, setChannels] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.CHANNELS);
+    return saved ? JSON.parse(saved) : INITIAL_CHANNELS;
   });
 
   const [orders, setOrders] = useState(() => {
@@ -207,58 +288,85 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_ORDERS;
   });
 
-  const [activities, setActivities] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.ACTIVITIES);
-    return saved ? JSON.parse(saved) : INITIAL_ACTIVITIES;
-  });
+  const [activities, setActivities] = useState([
+    { id: 'act-1', timestamp: '2026-06-06 09:12', userName: 'Liam Carter', action: 'Picked 4 units', sku: 'MUG-11W-ORCA', shelf: 'AA-1' },
+    { id: 'act-2', timestamp: '2026-06-06 08:50', userName: 'Sarah Jenkins', action: 'Synced Shopify Orders', sku: 'SYSTEM', shelf: 'API' }
+  ]);
 
-  const [notifications, setNotifications] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS);
-    return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
-  });
+  const [notifications, setNotifications] = useState([
+    { id: 'notif-1', type: 'LOW_STOCK', title: 'Low Stock Alert', message: '20oz Skinny Straight Stainless Tumbler (TUM-20S-WHT) has fallen to 12 pcs.', timestamp: '2026-06-06 09:30', read: false }
+  ]);
 
   // Navigation & UI States
-  const [activeTab, setActiveTab] = useState('map'); // map, inventory, operations, channels, scanner, staff, analytics, reports
+  const [activeTab, setActiveTab] = useState('map'); // map, inventory, channels, shipping, analytics, reports
+  const [selectedZone, setSelectedZone] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [mapZoom, setMapZoom] = useState(1);
   const [stocktakeMode, setStocktakeMode] = useState(false);
+  const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
+  const [barcodeSearchCode, setBarcodeSearchCode] = useState('');
+  
+  // Modals & Inspection
   const [inspectedShelf, setInspectedShelf] = useState(null);
+  const [productModalState, setProductModalState] = useState({ open: false, product: null });
+  const [labelPrintModal, setLabelPrintModal] = useState({ open: false, product: null, count: 1 });
+  const [shippingModal, setShippingModal] = useState({ open: false, order: null });
   const [toast, setToast] = useState(null);
 
-  // New Product Modal State
-  const [addProductModalOpen, setAddProductModalOpen] = useState(false);
-  const [newProductName, setNewProductName] = useState('');
-  const [newProductSku, setNewProductSku] = useState('');
-  const [newProductCategory, setNewProductCategory] = useState('Drinkware');
-  const [newProductIsle, setNewProductIsle] = useState('AA');
-  const [newProductShelf, setNewProductShelf] = useState('AA-1');
-  const [newProductQty, setNewProductQty] = useState(50);
-  const [newProductUnit, setNewProductUnit] = useState('pcs');
+  // USB Barcode Scanner Keyboard Wedge Listener
+  const scannerBufferRef = useRef('');
+  const scannerTimerRef = useRef(null);
 
-  // Scanner State & Hardware Integration
-  const [scannerMode, setScannerMode] = useState('USB/HID Keyboard Wedge');
-  const [connectedScannerDevice, setConnectedScannerDevice] = useState(null);
-  const [lastScannedLog, setLastScannedLog] = useState(null);
-  const barcodeBufferRef = useRef('');
-  const barcodeTimeoutRef = useRef(null);
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Ignore if typing in input fields
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        return;
+      }
 
-  // Shipping Label Generator Modal State
-  const [shippingLabelModalOrder, setShippingLabelModalOrder] = useState(null);
-  const [labelSize, setLabelSize] = useState('4x6'); // 4x6, 6x4, A4, 4x8
+      if (e.key === 'Enter') {
+        const scannedCode = scannerBufferRef.current.trim();
+        if (scannedCode.length >= 3) {
+          handleScannedBarcode(scannedCode);
+        }
+        scannerBufferRef.current = '';
+        if (scannerTimerRef.current) clearTimeout(scannerTimerRef.current);
+      } else if (e.key.length === 1) {
+        scannerBufferRef.current += e.key;
+        if (scannerTimerRef.current) clearTimeout(scannerTimerRef.current);
+        scannerTimerRef.current = setTimeout(() => {
+          scannerBufferRef.current = '';
+        }, 120); // quick scanner typing threshold
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [products]);
+
+  const handleScannedBarcode = (code) => {
+    const cleanCode = code.toUpperCase();
+    const found = products.find(p => p.sku.toUpperCase() === cleanCode || (p.barcode && p.barcode.toUpperCase() === cleanCode));
+    if (found) {
+      setInspectedShelf({ isleCode: found.isle, shelfName: found.shelf });
+      setActiveTab('map');
+      notify(`Scanner Wedge: Found ${found.name} at ${found.isle}·${found.shelf}`);
+    } else {
+      notify(`Scanned barcode "${code}" not found in inventory`, 'info');
+    }
+  };
 
   // Persistence
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.ISLES, JSON.stringify(isles)); }, [isles]);
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products)); }, [products]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.TOTES, JSON.stringify(totes)); }, [totes]);
+  useEffect(() => { localStorage.setItem(STORAGE_KEYS.CHANNELS, JSON.stringify(channels)); }, [channels]);
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders)); }, [orders]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.ACTIVITIES, JSON.stringify(activities)); }, [activities]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(notifications)); }, [notifications]);
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.ACTIVE_USER, activeUserId); }, [activeUserId]);
 
   const notify = (msg, type = 'success') => {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 3800);
   };
 
   const logActivity = (action, sku, shelf) => {
@@ -270,135 +378,10 @@ export default function App() {
       sku,
       shelf
     };
-    setActivities(prev => [newAct, ...prev]);
+    setActivities((prev) => [newAct, ...prev]);
   };
 
-  // --- HARDWARE USB / BLUETOOTH / HID SCANNER LISTENER ---
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) {
-        return;
-      }
-
-      if (e.key === 'Enter') {
-        const scannedCode = barcodeBufferRef.current.trim();
-        if (scannedCode) {
-          processScannedBarcode(scannedCode);
-        }
-        barcodeBufferRef.current = '';
-      } else if (e.key.length === 1) {
-        barcodeBufferRef.current += e.key;
-        clearTimeout(barcodeTimeoutRef.current);
-        barcodeTimeoutRef.current = setTimeout(() => {
-          barcodeBufferRef.current = '';
-        }, 150);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [products, totes]);
-
-  const processScannedBarcode = (code) => {
-    const cleanCode = code.toUpperCase();
-    setLastScannedLog({ code: cleanCode, time: new Date().toLocaleTimeString() });
-
-    const matchedTote = totes.find(t => t.id.toUpperCase() === cleanCode);
-    if (matchedTote) {
-      notify(`Scanned Tote: ${matchedTote.id} (${matchedTote.status}) - Order ${matchedTote.assignedOrder}`);
-      setActiveTab('scanner');
-      return;
-    }
-
-    const matchedProduct = products.find(p => p.sku.toUpperCase() === cleanCode || (p.barcode && p.barcode.toUpperCase() === cleanCode));
-    if (matchedProduct) {
-      setInspectedShelf({ isleCode: matchedProduct.isle, shelfName: matchedProduct.shelf });
-      setActiveTab('map');
-      notify(`Scanner Found SKU: ${matchedProduct.sku} at ${matchedProduct.isle} · ${matchedProduct.shelf}`);
-      return;
-    }
-
-    notify(`Scanned Code "${cleanCode}" not matched in active inventory or totes.`, 'info');
-  };
-
-  const handleConnectBluetoothScanner = async () => {
-    try {
-      if ('bluetooth' in navigator) {
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: ['battery_service', 'generic_access']
-        });
-        setConnectedScannerDevice(device.name || 'Bluetooth Scanner Device');
-        setScannerMode('Bluetooth SPP / BLE Connected');
-        notify(`Successfully connected to Bluetooth scanner: ${device.name || 'Device'}`);
-      } else {
-        notify('Web Bluetooth is not supported in this browser environment.', 'info');
-      }
-    } catch (err) {
-      notify('Bluetooth connection cancelled or unavailable.', 'info');
-    }
-  };
-
-  const handleSyncSalesChannels = () => {
-    const newOrders = [
-      {
-        id: `ord-${Date.now()}-1`,
-        platform: 'Shopify',
-        orderNumber: `SH-${Math.floor(1000 + Math.random() * 9000)}`,
-        customerName: 'Sarah Connor',
-        items: [{ sku: 'MUG-11W-ORCA', name: '11oz Orca White Sublimation Mug', qty: 4 }],
-        shippingAddress: '1984 Cyberdyne Way, Los Angeles, CA',
-        shippingService: 'UPS Ground (4x6 Thermal)',
-        status: 'Ready to Ship'
-      },
-      {
-        id: `ord-${Date.now()}-2`,
-        platform: 'eBay',
-        orderNumber: `EB-${Math.floor(1000 + Math.random() * 9000)}`,
-        customerName: 'Kyle Reese',
-        items: [{ sku: 'PHN-IP16P', name: 'iPhone 16 Pro 2D Sublimation Case', qty: 2 }],
-        shippingAddress: '56 Resistance Blvd, London, UK',
-        shippingService: 'DHL Express (6x4 Thermal)',
-        status: 'Ready to Ship'
-      }
-    ];
-
-    setOrders(prev => [...newOrders, ...prev]);
-    logActivity('Synced new orders from Shopify & eBay', 'API-SYNC', 'WEBHOOK');
-    notify('Successfully synced with Shopify and eBay API webhooks. 2 new orders imported!');
-  };
-
-  const handleCreateProduct = (e) => {
-    e.preventDefault();
-    if (!newProductName || !newProductSku) {
-      notify('Please provide product name and SKU.', 'info');
-      return;
-    }
-    const newProd = {
-      id: `p-${Date.now()}`,
-      name: newProductName,
-      sku: newProductSku.toUpperCase(),
-      barcode: `885${Math.floor(100000000 + Math.random() * 900000000)}`,
-      category: newProductCategory,
-      isle: newProductIsle,
-      shelf: newProductShelf,
-      quantity: Number(newProductQty) || 0,
-      maxCapacity: 100,
-      unit: newProductUnit,
-      low_stock_threshold: 15,
-      expiryDate: '',
-      notes: 'Added via WMS Operations'
-    };
-
-    setProducts(prev => [newProd, ...prev]);
-    logActivity('Created new product', newProd.sku, newProd.shelf);
-    setAddProductModalOpen(false);
-    setNewProductName('');
-    setNewProductSku('');
-    notify(`Successfully added ${newProd.name} to ${newProd.isle} · ${newProd.shelf}`);
-  };
-
-  // Warehouse Analytics & KPIs
+  // Warehouse KPIs
   const warehouseStats = useMemo(() => {
     let totalUnits = 0;
     let healthy = 0;
@@ -437,6 +420,7 @@ export default function App() {
     };
   }, [products, isles]);
 
+  // Filtered Products
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
@@ -446,7 +430,8 @@ export default function App() {
         p.sku.toLowerCase().includes(q) ||
         p.barcode.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
-        (p.shelf && p.shelf.toLowerCase().includes(q));
+        (p.shelf && p.shelf.toLowerCase().includes(q)) ||
+        (p.isle && p.isle.toLowerCase().includes(q));
 
       if (!matchSearch) return false;
       if (statusFilter === 'HEALTHY') return p.quantity > p.low_stock_threshold;
@@ -456,27 +441,76 @@ export default function App() {
     });
   }, [products, searchQuery, statusFilter]);
 
+  // Sync Channels Simulation
+  const handleSyncChannels = () => {
+    notify('Connecting to Shopify & eBay API endpoints...');
+    setTimeout(() => {
+      const newOrder = {
+        id: `ord-${Date.now().toString().slice(-3)}`,
+        channel: Math.random() > 0.5 ? 'Shopify' : 'eBay',
+        orderNumber: `#${Math.floor(1000 + Math.random() * 9000)}`,
+        customer: 'Global Print & Supply Co',
+        items: [{ sku: products[Math.floor(Math.random() * products.length)].sku, qty: Math.floor(1 + Math.random() * 3) }],
+        status: 'Unfulfilled',
+        carrier: 'FedEx',
+        shippingService: 'Home Delivery',
+        total: Math.round((40 + Math.random() * 150) * 100) / 100,
+        address: '88 Innovation Way, Austin, TX 78701'
+      };
+      setOrders(prev => [newOrder, ...prev]);
+      setChannels(prev => prev.map(c => ({ ...c, lastSynced: new Date().toISOString().replace('T', ' ').substring(0, 16), ordersPending: c.ordersPending + 1 })));
+      logActivity('Live API Sync: Pulled 1 new marketplace order', newOrder.items[0].sku, 'API');
+      notify(`Successfully synced! New order ${newOrder.orderNumber} ingested from ${newOrder.channel}.`);
+    }, 1200);
+  };
+
+  // Fulfill & Ship Order
+  const handleFulfillOrder = (orderId, carrier, trackingNumber) => {
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'Fulfilled', trackingNumber, carrier } : o));
+    logActivity(`Shipped order via ${carrier}`, 'MULTIPLE', 'Packing Station');
+    notify(`Order marked as fulfilled. Tracking #${trackingNumber} dispatched to channel.`);
+    setShippingModal({ open: false, order: null });
+  };
+
+  const zoneGroups = useMemo(() => {
+    const groups = new Map();
+    isles.forEach((isle) => {
+      const z = isle.zone || `Group ${isle.code.charAt(0)}`;
+      if (!groups.has(z)) groups.set(z, []);
+      groups.get(z).push(isle);
+    });
+    return Array.from(groups.entries());
+  }, [isles]);
+
+  const visibleZoneGroups = useMemo(() => {
+    if (selectedZone === 'ALL') return zoneGroups;
+    return zoneGroups.filter(([zoneName]) => zoneName === selectedZone);
+  }, [zoneGroups, selectedZone]);
+
   return (
     <div className={`min-h-screen font-sans antialiased flex flex-col transition-colors ${stocktakeMode ? 'bg-amber-50 text-amber-950' : 'bg-slate-100 text-slate-900'}`}>
+      
+      {/* Toast Notification */}
       {toast && (
-        <div className="print:hidden fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-sm font-medium">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 text-sm font-semibold animate-slide-up">
+          <span className={`w-3 h-3 rounded-full ${toast.type === 'info' ? 'bg-sky-400' : 'bg-emerald-400 animate-pulse'}`} />
           <span>{toast.msg}</span>
         </div>
       )}
 
+      {/* Stocktake Mode Banner */}
       {stocktakeMode && (
-        <div className="print:hidden bg-amber-600 text-white px-4 py-2 text-center text-xs font-extrabold flex items-center justify-center gap-2 shadow-inner z-40">
+        <div className="bg-amber-600 text-white px-4 py-2 text-center text-xs font-extrabold flex items-center justify-center gap-2 shadow-inner z-40">
           <AlertTriangle className="w-4 h-4 animate-bounce" />
-          <span>STOCKTAKE MODE ACTIVE: Physical auditing interface enabled.</span>
+          <span>STOCKTAKE MODE ACTIVE: Physical barcode auditing enabled. All scans log direct audit counts.</span>
           <button onClick={() => setStocktakeMode(false)} className="ml-4 bg-black/30 hover:bg-black/50 px-3 py-1 rounded text-[11px]">
             Exit Stocktake
           </button>
         </div>
       )}
 
-      {/* TOP HEADER */}
-      <header className="print:hidden bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
+      {/* Top Navbar */}
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
         <div className="max-w-[1680px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-inner">
@@ -486,55 +520,44 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-lg tracking-tight">RackFlow WMS</span>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                  Enterprise
+                  {currentUser.role}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 hidden sm:block">
-                Shopify/eBay Sync, Thermal Printing &amp; Scanner Hardware Suite
+                Enterprise WMS with Live Shopify/eBay Sync &amp; Thermal Printing
               </p>
             </div>
           </div>
 
+          {/* Navigation Tabs */}
           <nav className="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 overflow-x-auto max-w-full">
             <button
               onClick={() => setActiveTab('map')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'map' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'map' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
               🗺️ Map ({isles.length})
             </button>
             <button
               onClick={() => setActiveTab('inventory')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'inventory' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'inventory' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
               📦 Inventory ({products.length})
             </button>
             <button
-              onClick={() => setActiveTab('operations')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'operations' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
-            >
-              ⚙️ Operations
-            </button>
-            <button
               onClick={() => setActiveTab('channels')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'channels' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'channels' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
-              🛍️ Shopify &amp; eBay ({orders.length})
+              🛍️ Shopify &amp; eBay
             </button>
             <button
-              onClick={() => setActiveTab('scanner')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'scanner' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              onClick={() => setActiveTab('shipping')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'shipping' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
-              📷 Totes &amp; Scanners
-            </button>
-            <button
-              onClick={() => setActiveTab('staff')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'staff' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
-            >
-              👥 Staff
+              🚚 Shipping &amp; Labels
             </button>
             <button
               onClick={() => setActiveTab('analytics')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'analytics' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'analytics' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
               📊 Analytics
             </button>
@@ -542,13 +565,12 @@ export default function App() {
 
           <div className="flex items-center gap-2.5">
             <button
-              onClick={() => setStocktakeMode(!stocktakeMode)}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                stocktakeMode ? 'bg-amber-500 text-amber-950 border-amber-600' : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
-              }`}
+              onClick={() => setBarcodeModalOpen(true)}
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition"
+              title="USB / Bluetooth Barcode Scanner"
             >
-              <CheckSquare className="w-3.5 h-3.5" />
-              <span>{stocktakeMode ? 'Stocktake Active' : 'Stocktake Mode'}</span>
+              <Scan className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Scanner Ready</span>
             </button>
 
             <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5">
@@ -570,8 +592,8 @@ export default function App() {
         </div>
       </header>
 
-      {/* KPI METRICS BAR */}
-      <div className="print:hidden bg-white border-b border-slate-200 shadow-2xs">
+      {/* KPI Overview Bar */}
+      <div className="bg-white border-b border-slate-200 shadow-2xs">
         <div className="max-w-[1680px] mx-auto px-4 sm:px-6 py-3 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
             <div className="text-[11px] font-bold text-slate-500">Total Products</div>
@@ -582,30 +604,37 @@ export default function App() {
             <div className="text-base font-extrabold text-indigo-700">{warehouseStats.totalUnits.toLocaleString()}</div>
           </div>
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Capacity</div>
-            <div className="text-base font-extrabold text-slate-900">{warehouseStats.capacityPct}%</div>
+            <div className="text-[11px] font-bold text-slate-500">Warehouse Capacity</div>
+            <div className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <span>{warehouseStats.capacityPct}%</span>
+              <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden max-w-[60px]">
+                <div className="h-full rounded-full bg-indigo-600" style={{ width: `${warehouseStats.capacityPct}%` }} />
+              </div>
+            </div>
           </div>
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
             <div className="text-[11px] font-bold text-slate-500">Empty Shelves</div>
             <div className="text-base font-extrabold text-slate-700">{warehouseStats.emptyShelves} Bins</div>
           </div>
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Low Stock</div>
+            <div className="text-[11px] font-bold text-slate-500">Low Stock Alerts</div>
             <div className="text-base font-extrabold text-amber-700">{warehouseStats.lowStock} Items</div>
           </div>
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Out of Stock</div>
-            <div className="text-base font-extrabold text-rose-600">{warehouseStats.outOfStock} Items</div>
+            <div className="text-[11px] font-bold text-slate-500">Pending Orders</div>
+            <div className="text-base font-extrabold text-emerald-600">{orders.filter(o => o.status === 'Unfulfilled').length} Orders</div>
           </div>
         </div>
       </div>
 
       <main className="flex-1 max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
 
-        {/* ================= MAP TAB ================= */}
+        {/* ================================================================== */}
+        {/* TAB 1: INTERACTIVE WAREHOUSE MAP */}
+        {/* ================================================================== */}
         {activeTab === 'map' && (
           <div className="space-y-6">
-            <div className="print:hidden bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3 flex-1">
                 <div className="relative flex-1 min-w-[240px]">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -613,357 +642,486 @@ export default function App() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search SKU, product name, or shelf (e.g. AA-1)..."
+                    placeholder="Search SKU, name, or shelf (e.g. AA-1)..."
                     className="w-full pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                   />
                   {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
-                      <X className="w-4 h-4" />
-                    </button>
+                    <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
                   )}
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-                <span className="text-xs font-bold text-slate-500">Map Zoom:</span>
-                <button onClick={() => setMapZoom(prev => Math.max(0.75, prev - 0.1))} className="p-1 rounded bg-white border border-slate-300 text-slate-700">
-                  <ZoomOut className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-xs font-extrabold w-10 text-center">{Math.round(mapZoom * 100)}%</span>
-                <button onClick={() => setMapZoom(prev => Math.min(1.3, prev + 0.1))} className="p-1 rounded bg-white border border-slate-300 text-slate-700">
-                  <ZoomIn className="w-3.5 h-3.5" />
-                </button>
-                <button onClick={() => setMapZoom(1)} className="p-1 rounded bg-white border border-slate-300 text-slate-700 ml-1">
-                  <Maximize2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-slate-900 rounded-3xl border border-slate-800 p-6 shadow-xl space-y-6 overflow-hidden">
-              <div className="print:hidden flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
-                <div>
-                  <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
-                    <MapPin className="w-5 h-5 text-indigo-400" />
-                    <span>Interactive Warehouse Racking Floor Plan ({isles.length} Racks)</span>
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Click any shelf bin to inspect stored SKUs and print thermal barcode labels.
-                  </p>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto pb-4 transition-transform duration-150" style={{ transform: `scale(${mapZoom})`, transformOrigin: 'top left' }}>
-                <div className="flex items-start gap-4 min-w-max">
-                  {isles.map((isle) => (
-                    <div key={isle.id} className="w-[140px] shrink-0 bg-slate-800/90 border border-slate-700 rounded-2xl p-3 flex flex-col items-center shadow-lg">
-                      <div className="w-full py-1.5 px-2 mb-3 rounded-xl bg-indigo-950 border border-indigo-500/40 text-center">
-                        <div className="text-xs font-extrabold tracking-wide text-indigo-300 uppercase">{isle.name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">Aisle {isle.code}</div>
-                      </div>
-
-                      <div className="relative w-full px-1 py-1 space-y-2">
-                        {isle.shelves.map((shelfName) => {
-                          const assignedItems = products.filter(p => p.shelf && p.shelf.toUpperCase() === shelfName.toUpperCase());
-                          const hasProduct = assignedItems.length > 0;
-                          const isInspected = inspectedShelf?.shelfName.toUpperCase() === shelfName.toUpperCase();
-
-                          return (
-                            <button
-                              key={shelfName}
-                              type="button"
-                              onClick={() => setInspectedShelf({ isleCode: isle.code, shelfName })}
-                              className={`relative w-full py-2.5 px-2 rounded-xl flex flex-col items-center justify-center transition cursor-pointer ${
-                                hasProduct ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold border border-emerald-300' : 'bg-slate-800 hover:bg-slate-700 text-slate-400 border border-dashed border-slate-500'
-                              } ${isInspected ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-105' : ''}`}
-                            >
-                              <div className="flex items-center justify-between w-full px-1 mb-0.5">
-                                <span className="font-extrabold text-xs">{shelfName}</span>
-                              </div>
-                              {hasProduct ? (
-                                <span className="text-[10px] opacity-90 truncate max-w-full">
-                                  {assignedItems.reduce((acc, i) => acc + i.quantity, 0)} {assignedItems[0].unit}
-                                </span>
-                              ) : (
-                                <span className="text-[10px] opacity-50 italic">Empty</span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  {['ALL', 'Group A', 'Group B', 'Group C'].map((zone) => (
+                    <button
+                      key={zone}
+                      onClick={() => setSelectedZone(zone)}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition ${selectedZone === zone ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+                    >
+                      {zone}
+                    </button>
                   ))}
                 </div>
               </div>
+              <div className="flex items-center gap-2">
+                <button onClick={() => setMapZoom(z => Math.max(0.75, z - 0.1))} className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200"><ZoomOut className="w-4 h-4" /></button>
+                <span className="text-xs font-bold w-12 text-center">{Math.round(mapZoom * 100)}%</span>
+                <button onClick={() => setMapZoom(z => Math.min(1.3, z + 0.1))} className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200"><ZoomIn className="w-4 h-4" /></button>
+              </div>
             </div>
+
+            {/* Warehouse Visualizer Grid */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs overflow-x-auto">
+              <div style={{ transform: `scale(${mapZoom})`, transformOrigin: 'top left', transition: 'transform 0.2s ease' }} className="space-y-8 min-w-[920px]">
+                {visibleZoneGroups.map(([zoneName, zoneIsles]) => (
+                  <div key={zoneName} className="space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                      <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-indigo-600" />
+                        <span>{zoneName} Racking Zones</span>
+                      </h3>
+                      <span className="text-xs font-bold text-slate-400">{zoneIsles.length} Aisles configured</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {zoneIsles.map((isle) => (
+                        <div key={isle.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-3">
+                          <div className="flex items-center justify-between">
+                            <span className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-indigo-600" />
+                              Aisle {isle.code} ({isle.name})
+                            </span>
+                            <span className="text-[11px] font-bold text-slate-500">{isle.shelves.length} Shelves</span>
+                          </div>
+
+                          <div className="grid grid-cols-4 gap-2">
+                            {isle.shelves.map((shelfName) => {
+                              const itemOnShelf = products.find(p => p.isle === isle.code && p.shelf && p.shelf.toUpperCase() === shelfName.toUpperCase());
+                              const isInspected = inspectedShelf && inspectedShelf.isleCode === isle.code && inspectedShelf.shelfName === shelfName;
+
+                              let bgClass = 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400';
+                              let statusDot = 'bg-slate-300';
+                              if (itemOnShelf) {
+                                if (itemOnShelf.quantity === 0) {
+                                  bgClass = 'bg-rose-50 border-rose-300 text-rose-900';
+                                  statusDot = 'bg-rose-500';
+                                } else if (itemOnShelf.quantity <= itemOnShelf.low_stock_threshold) {
+                                  bgClass = 'bg-amber-50 border-amber-300 text-amber-900';
+                                  statusDot = 'bg-amber-500';
+                                } else {
+                                  bgClass = 'bg-emerald-50/60 border-emerald-300 text-emerald-950';
+                                  statusDot = 'bg-emerald-500';
+                                }
+                              }
+
+                              return (
+                                <button
+                                  key={shelfName}
+                                  onClick={() => setInspectedShelf({ isleCode: isle.code, shelfName })}
+                                  className={`p-2 rounded-xl border text-left transition flex flex-col justify-between h-20 relative group ${bgClass} ${isInspected ? 'ring-2 ring-indigo-600 ring-offset-2' : ''}`}
+                                >
+                                  <div className="flex items-center justify-between w-full">
+                                    <span className="font-extrabold text-[11px]">{shelfName}</span>
+                                    <span className={`w-2 h-2 rounded-full ${statusDot}`} />
+                                  </div>
+                                  <div>
+                                    {itemOnShelf ? (
+                                      <div className="text-[10px] font-bold truncate text-slate-800">{itemOnShelf.sku}</div>
+                                    ) : (
+                                      <div className="text-[10px] text-slate-400 italic">Empty</div>
+                                    )}
+                                    {itemOnShelf && (
+                                      <div className="text-[10px] font-extrabold text-indigo-700">{itemOnShelf.quantity} {itemOnShelf.unit}</div>
+                                    )}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Shelf Inspection Drawer */}
+            {inspectedShelf && (
+              <div className="bg-white rounded-2xl border border-indigo-200 p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-extrabold text-sm">
+                      {inspectedShelf.isleCode}
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-base text-slate-900">Shelf Bin Inspection: {inspectedShelf.shelfName}</h4>
+                      <p className="text-xs text-slate-500">Aisle {inspectedShelf.isleCode} • Racking Zone</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setInspectedShelf(null)} className="p-2 text-slate-400 hover:text-slate-700 rounded-lg"><X className="w-5 h-5" /></button>
+                </div>
+
+                {(() => {
+                  const productInBin = products.find(p => p.isle === inspectedShelf.isleCode && p.shelf && p.shelf.toUpperCase() === inspectedShelf.shelfName.toUpperCase());
+                  if (!productInBin) {
+                    return (
+                      <div className="py-8 text-center space-y-3">
+                        <Package className="w-10 h-10 text-slate-300 mx-auto" />
+                        <p className="text-sm font-bold text-slate-600">This bin location is currently empty.</p>
+                        <button
+                          onClick={() => setProductModalState({ open: true, product: { isle: inspectedShelf.isleCode, shelf: inspectedShelf.shelfName, quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 10 } })}
+                          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
+                        >
+                          + Assign Product to Shelf
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+                      <div className="space-y-2">
+                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          {productInBin.category}
+                        </span>
+                        <h5 className="font-extrabold text-lg text-slate-900">{productInBin.name}</h5>
+                        <p className="text-xs text-slate-500 font-mono">SKU: {productInBin.sku}</p>
+                        <p className="text-xs text-slate-600">{productInBin.notes}</p>
+                      </div>
+
+                      <div className="flex flex-col items-center justify-center bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
+                        <div className="text-xs font-bold text-slate-500">Current Stock Quantity</div>
+                        <div className="text-3xl font-black text-indigo-700">{productInBin.quantity} <span className="text-sm font-bold text-slate-600">{productInBin.unit}</span></div>
+                        <div className="flex items-center gap-2 pt-2">
+                          <button
+                            onClick={() => {
+                              setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: Math.max(0, p.quantity - 1) } : p));
+                              logActivity('Removed 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
+                            }}
+                            className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold shadow-2xs"
+                          >
+                            -1 Pick
+                          </button>
+                          <button
+                            onClick={() => {
+                              setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: p.quantity + 1 } : p));
+                              logActivity('Added 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
+                            }}
+                            className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold shadow-2xs"
+                          >
+                            +1 Restock
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2.5">
+                        <button
+                          onClick={() => setLabelPrintModal({ open: true, product: productInBin, count: 1 })}
+                          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow"
+                        >
+                          <Printer className="w-4 h-4 text-indigo-400" />
+                          <span>Print Barcode Label</span>
+                        </button>
+                        <button
+                          onClick={() => setProductModalState({ open: true, product: productInBin })}
+                          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition"
+                        >
+                          <Edit3 className="w-4 h-4 text-slate-600" />
+                          <span>Edit Product Details</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
         )}
 
-        {/* ================= INVENTORY TAB ================= */}
+        {/* ================================================================== */}
+        {/* TAB 2: INVENTORY MANAGEMENT */}
+        {/* ================================================================== */}
         {activeTab === 'inventory' && (
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden space-y-4">
-            <div className="print:hidden p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">
-                  Warehouse Inventory &amp; Thermal Label Printing ({filteredProducts.length} SKUs)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Print individual barcode labels instantly formatted for Zebra, Rollo, or Dymo thermal printers.
-                </p>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden space-y-4">
+            <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3 flex-1 min-w-[280px]">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search inventory by SKU, product name, barcode..."
+                    className="w-full pl-10 pr-9 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  />
+                </div>
+                <select
+                  aria-label="Filter status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="bg-slate-50 border border-slate-300 text-xs font-bold rounded-xl px-3 py-2 text-slate-700"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="HEALTHY">Healthy Stock</option>
+                  <option value="LOW">Low Stock</option>
+                  <option value="OUT">Out of Stock</option>
+                </select>
               </div>
-              <button
-                onClick={() => setAddProductModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md"
-              >
-                <Plus className="w-4 h-4" />
-                Add Product / Goods-In
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setProductModalState({ open: true, product: { name: '', sku: '', barcode: Math.floor(100000000000 + Math.random() * 900000000000).toString(), category: 'Drinkware', isle: 'AA', shelf: 'AA-1', quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 15, notes: '' } })}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add New SKU</span>
+                </button>
+              </div>
             </div>
 
-            <div className="overflow-x-auto pb-4">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 border-y border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3 px-4">Product Name</th>
-                    <th className="py-3 px-4">SKU / Barcode</th>
-                    <th className="py-3 px-4">Location</th>
-                    <th className="py-3 px-4">Quantity</th>
-                    <th className="print:hidden py-3 px-4 text-right">Thermal Barcode Print</th>
+                  <tr className="bg-slate-50 text-slate-500 font-extrabold uppercase border-b border-slate-200">
+                    <th className="p-3.5">Product &amp; SKU</th>
+                    <th className="p-3.5">Category</th>
+                    <th className="p-3.5">Location</th>
+                    <th className="p-3.5">Quantity</th>
+                    <th className="p-3.5">Barcode</th>
+                    <th className="p-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredProducts.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-3 px-4 font-bold text-slate-900">{p.name}</td>
-                      <td className="py-3 px-4 font-mono text-xs text-indigo-700">{p.sku}</td>
-                      <td className="py-3 px-4 font-mono text-xs font-bold text-slate-700">{p.isle} · {p.shelf}</td>
-                      <td className="py-3 px-4 font-bold text-slate-800">{p.quantity} {p.unit}</td>
-                      <td className="print:hidden py-3 px-4 text-right">
-                        <button
-                          onClick={() => {
-                            setInspectedShelf({ isleCode: p.isle, shelfName: p.shelf });
-                            window.print();
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs"
-                        >
-                          <Printer className="w-3.5 h-3.5" />
-                          Print Barcode Label
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-slate-100">
+                  {filteredProducts.map((p) => {
+                    const isLow = p.quantity > 0 && p.quantity <= p.low_stock_threshold;
+                    const isOut = p.quantity === 0;
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/80 transition">
+                        <td className="p-3.5">
+                          <div className="font-extrabold text-slate-900 text-sm">{p.name}</div>
+                          <div className="text-slate-500 font-mono text-[11px]">{p.sku}</div>
+                        </td>
+                        <td className="p-3.5">
+                          <span className="px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-700">{p.category}</span>
+                        </td>
+                        <td className="p-3.5 font-extrabold text-indigo-700">
+                          {p.isle} · {p.shelf || 'Unassigned'}
+                        </td>
+                        <td className="p-3.5">
+                          <div className="flex items-center gap-2">
+                            <span className={`font-black text-sm ${isOut ? 'text-rose-600' : isLow ? 'text-amber-600' : 'text-slate-900'}`}>
+                              {p.quantity} {p.unit}
+                            </span>
+                            {isOut && <span className="px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded text-[10px] font-bold">OUT</span>}
+                            {isLow && !isOut && <span className="px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded text-[10px] font-bold">LOW</span>}
+                          </div>
+                        </td>
+                        <td className="p-3.5 font-mono text-slate-600">{p.barcode || 'N/A'}</td>
+                        <td className="p-3.5 text-right space-x-2">
+                          <button
+                            onClick={() => setLabelPrintModal({ open: true, product: p, count: 1 })}
+                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition"
+                            title="Print Barcode Label"
+                          >
+                            <Printer className="w-3.5 h-3.5 inline" />
+                          </button>
+                          <button
+                            onClick={() => setProductModalState({ open: true, product: p })}
+                            className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg font-bold transition"
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
         )}
 
-        {/* ================= OPERATIONS TAB ================= */}
-        {activeTab === 'operations' && (
-          <div className="print:hidden space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-6">
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Warehouse Operations &amp; Activity Log</h2>
-                <p className="text-xs text-slate-500">Real-time audit trail of all pick, pack, put-away, and receiving events.</p>
-              </div>
-
-              <div className="space-y-3">
-                {activities.map((act) => (
-                  <div key={act.id} className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-xs">
-                        {act.userName.charAt(0)}
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">{act.userName} - {act.action}</div>
-                        <div className="text-[11px] text-slate-500 font-mono mt-0.5">SKU: {act.sku} • Location: {act.shelf}</div>
-                      </div>
-                    </div>
-                    <span className="text-xs font-mono text-slate-400">{act.timestamp}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= SHOPIFY / EBAY CHANNELS TAB ================= */}
+        {/* ================================================================== */}
+        {/* TAB 3: SHOPIFY & EBAY INTEGRATION */}
+        {/* ================================================================== */}
         {activeTab === 'channels' && (
-          <div className="print:hidden space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-6">
+          <div className="space-y-6">
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">Shopify &amp; eBay Sales Channel Sync</h2>
-                  <p className="text-xs text-slate-500">Live webhook integration pulling orders directly into your picking and shipping queue.</p>
+                  <h3 className="font-extrabold text-lg text-slate-900">Connected Sales Channels</h3>
+                  <p className="text-xs text-slate-500">Real-time API synchronization with Shopify stores and eBay global accounts.</p>
                 </div>
                 <button
-                  onClick={handleSyncSalesChannels}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md transition"
+                  onClick={handleSyncChannels}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
                 >
                   <RefreshCw className="w-4 h-4 animate-spin-slow" />
-                  Sync Shopify &amp; eBay Orders Now
+                  <span>Sync All Channels Now</span>
                 </button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {orders.map((ord) => (
-                  <div key={ord.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-3">
+                {channels.map((chan) => (
+                  <div key={chan.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${ord.platform === 'Shopify' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
-                        {ord.platform} • {ord.orderNumber}
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">{ord.status}</span>
-                    </div>
-
-                    <div>
-                      <div className="font-bold text-sm text-slate-900">{ord.customerName}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">{ord.shippingAddress}</div>
-                    </div>
-
-                    <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1">
-                      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Ordered Line Items</div>
-                      {ord.items.map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-slate-800">{item.name} ({item.sku})</span>
-                          <span className="font-bold text-indigo-700">x{item.qty}</span>
+                      <div className="flex items-center gap-2.5">
+                        <Globe className="w-5 h-5 text-indigo-600" />
+                        <div>
+                          <h4 className="font-extrabold text-sm text-slate-900">{chan.name}</h4>
+                          <p className="text-xs text-slate-500 font-mono">{chan.storeUrl}</p>
                         </div>
-                      ))}
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
+                        <Wifi className="w-3 h-3" /> {chan.status}
+                      </span>
                     </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200">
-                      <span className="text-xs font-mono font-semibold text-slate-600">{ord.shippingService}</span>
-                      <button
-                        onClick={() => setShippingLabelModalOrder(ord)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        Print Shipping Label (Any Size)
-                      </button>
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+                      <span className="text-slate-500">Last Synced: <strong className="text-slate-800">{chan.lastSynced}</strong></span>
+                      <span className="font-bold text-indigo-700">{chan.ordersPending} pending orders</span>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
+
+            {/* Ingested Orders Queue */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
+              <h3 className="font-extrabold text-base text-slate-900">Channel Orders Ready for Fulfillment</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-500 font-extrabold uppercase border-b border-slate-200">
+                      <th className="p-3.5">Channel / Order</th>
+                      <th className="p-3.5">Customer &amp; Address</th>
+                      <th className="p-3.5">SKU &amp; Items</th>
+                      <th className="p-3.5">Status</th>
+                      <th className="p-3.5 text-right">Fulfillment</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {orders.map((ord) => (
+                      <tr key={ord.id} className="hover:bg-slate-50 transition">
+                        <td className="p-3.5">
+                          <span className="font-extrabold text-slate-900">{ord.orderNumber}</span>
+                          <div className="text-[11px] font-bold text-indigo-600">{ord.channel}</div>
+                        </td>
+                        <td className="p-3.5">
+                          <div className="font-bold text-slate-800">{ord.customer}</div>
+                          <div className="text-[11px] text-slate-500">{ord.address}</div>
+                        </td>
+                        <td className="p-3.5">
+                          {ord.items.map((it, idx) => (
+                            <div key={idx} className="font-mono text-slate-700">
+                              {it.sku} <span className="font-bold text-indigo-700">(x{it.qty})</span>
+                            </div>
+                          ))}
+                        </td>
+                        <td className="p-3.5">
+                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${ord.status === 'Fulfilled' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                            {ord.status}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-right">
+                          {ord.status === 'Unfulfilled' ? (
+                            <button
+                              onClick={() => setShippingModal({ open: true, order: ord })}
+                              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition shadow"
+                            >
+                              Pack &amp; Ship Label 🚚
+                            </button>
+                          ) : (
+                            <span className="text-emerald-700 font-bold">Shipped ({ord.carrier})</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         )}
 
-        {/* ================= TOTES & SCANNER HARDWARE TAB ================= */}
-        {activeTab === 'scanner' && (
-          <div className="print:hidden space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-                <div>
-                  <h2 className="text-lg font-extrabold text-slate-900">Tote Scanning &amp; Hardware Barcode Scanner Suite</h2>
-                  <p className="text-xs text-slate-500">Connect USB HID scanners, Bluetooth wireless scanners, or scan mobile tote barcodes.</p>
-                </div>
+        {/* ================================================================== */}
+        {/* TAB 4: SHIPPING & LABELS */}
+        {/* ================================================================== */}
+        {activeTab === 'shipping' && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-6">
+            <div>
+              <h3 className="font-extrabold text-lg text-slate-900">Carrier Shipping &amp; Thermal Label Central</h3>
+              <p className="text-xs text-slate-500">Generate 4x6 thermal shipping labels and standard packing slips for FedEx, UPS, DHL, USPS, and Royal Mail.</p>
+            </div>
 
-                <div className="flex items-center gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {orders.filter(o => o.status === 'Unfulfilled').map(ord => (
+                <div key={ord.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-sm">{ord.orderNumber} ({ord.channel})</span>
+                    <span className="text-xs font-bold text-indigo-600">${ord.total.toFixed(2)}</span>
+                  </div>
+                  <p className="text-xs text-slate-600 truncate">Customer: <strong>{ord.customer}</strong></p>
                   <button
-                    onClick={handleConnectBluetoothScanner}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs"
+                    onClick={() => setShippingModal({ open: true, order: ord })}
+                    className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow"
                   >
-                    <Bluetooth className="w-4 h-4" />
-                    Connect Bluetooth Scanner
+                    Generate Shipping Label 🖨️
                   </button>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Scanner Connection Mode</div>
-                  <div className="text-base font-extrabold text-emerald-700 flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>{scannerMode}</span>
-                  </div>
-                  <div className="text-xs text-slate-600">
-                    {connectedScannerDevice ? `Connected Device: ${connectedScannerDevice}` : 'Listening for USB keyboard wedge keystrokes automatically.'}
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 md:col-span-2">
-                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">Last Hardware Scanner Event</div>
-                  {lastScannedLog ? (
-                    <div className="flex items-center justify-between text-xs">
-                      <div>
-                        Scanned Barcode / SKU: <strong className="font-mono text-indigo-700 text-sm">{lastScannedLog.code}</strong>
-                      </div>
-                      <span className="text-slate-400 font-mono">{lastScannedLog.time}</span>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-slate-400 italic">No barcode scanned yet. Aim hardware scanner at any SKU or Tote barcode and pull trigger.</div>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-4 pt-4 border-t border-slate-200">
-                <h3 className="text-base font-extrabold text-slate-900">Active Warehouse Picking Totes</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {totes.map(tote => (
-                    <div key={tote.id} className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono font-extrabold text-sm text-indigo-700">{tote.id}</span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold">{tote.status}</span>
-                      </div>
-                      <div className="text-xs text-slate-600">Assigned Order: <strong>{tote.assignedOrder}</strong></div>
-                      <div className="text-xs text-slate-600">Items Staged: <strong>{tote.itemsCount} units</strong></div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              ))}
             </div>
           </div>
         )}
 
-        {/* ================= STAFF TAB ================= */}
-        {activeTab === 'staff' && (
-          <div className="print:hidden space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-6">
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Warehouse Staff Directory &amp; Role Permissions</h2>
-                <p className="text-xs text-slate-500">Manage picker, packer, and supervisor access levels.</p>
+        {/* ================================================================== */}
+        {/* TAB 5: ANALYTICS */}
+        {/* ================================================================== */}
+        {activeTab === 'analytics' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
+              <h3 className="font-extrabold text-base text-slate-900">Inventory Stock Status Breakdown</h3>
+              <div className="space-y-3">
+                <div>
+                  <div className="flex justify-between text-xs font-bold mb-1">
+                    <span>Healthy Stock</span>
+                    <span className="text-emerald-600">{warehouseStats.healthyStock} SKUs</span>
+                  </div>
+                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${(warehouseStats.healthyStock / warehouseStats.totalProducts) * 100}%` }} />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs font-bold mb-1">
+                    <span>Low Stock Warnings</span>
+                    <span className="text-amber-600">{warehouseStats.lowStock} SKUs</span>
+                  </div>
+                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-amber-500 rounded-full" style={{ width: `${(warehouseStats.lowStock / warehouseStats.totalProducts) * 100}%` }} />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs font-bold mb-1">
+                    <span>Out of Stock</span>
+                    <span className="text-rose-600">{warehouseStats.outOfStock} SKUs</span>
+                  </div>
+                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-rose-500 rounded-full" style={{ width: `${(warehouseStats.outOfStock / warehouseStats.totalProducts) * 100}%` }} />
+                  </div>
+                </div>
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {users.map(u => (
-                  <div key={u.id} className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-sm text-slate-900">{u.name}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">{u.role}</span>
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
+              <h3 className="font-extrabold text-base text-slate-900">Activity Audit Stream</h3>
+              <div className="space-y-2.5 max-h-[280px] overflow-y-auto">
+                {activities.map((act) => (
+                  <div key={act.id} className="text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <span className="font-extrabold text-slate-800">{act.userName}</span>: {act.action} <span className="font-mono text-indigo-600 font-bold">[{act.sku}]</span>
                     </div>
-                    <div className="text-xs text-slate-500">{u.title}</div>
+                    <span className="text-[10px] text-slate-400">{act.timestamp}</span>
                   </div>
                 ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= ANALYTICS TAB ================= */}
-        {activeTab === 'analytics' && (
-          <div className="print:hidden space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-6">
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">Warehouse Performance &amp; Capacity Analytics</h2>
-                <p className="text-xs text-slate-500">Utilization metrics, stock velocity, and fulfillment efficiency.</p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Storage Utilization</div>
-                  <div className="text-2xl font-extrabold text-slate-900">{warehouseStats.capacityPct}%</div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${warehouseStats.capacityPct}%` }} />
-                  </div>
-                </div>
-                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Healthy Stock SKUs</div>
-                  <div className="text-2xl font-extrabold text-emerald-600">{warehouseStats.healthyStock}</div>
-                  <div className="text-xs text-slate-500">Above low-stock threshold</div>
-                </div>
-                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="text-xs font-bold text-slate-500 uppercase">Active Orders in Queue</div>
-                  <div className="text-2xl font-extrabold text-indigo-600">{orders.length}</div>
-                  <div className="text-xs text-slate-500">Shopify &amp; eBay synchronized</div>
-                </div>
               </div>
             </div>
           </div>
@@ -971,227 +1129,130 @@ export default function App() {
 
       </main>
 
-      {/* ================= ADD PRODUCT MODAL ================= */}
-      {addProductModalOpen && (
-        <div className="print:hidden fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">Add New Product / Goods-In</h3>
-              <button onClick={() => setAddProductModalOpen(false)} className="w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center">
-                <X className="w-4 h-4" />
-              </button>
+      {/* ================================================================== */}
+      {/* MODAL: PRINT BARCODE LABEL (THERMAL ISOLATED PRINT CSS) */}
+      {/* ================================================================== */}
+      {labelPrintModal.open && labelPrintModal.product && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Printer className="w-5 h-5 text-indigo-600" />
+                <span>Thermal Barcode Label (4x2 in)</span>
+              </h3>
+              <button onClick={() => setLabelPrintModal({ open: false, product: null, count: 1 })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
             </div>
 
-            <form onSubmit={handleCreateProduct} className="p-6 space-y-4">
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Product Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newProductName}
-                  onChange={(e) => setNewProductName(e.target.value)}
-                  placeholder="e.g. 11oz Ceramic Mug"
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl"
-                />
+            {/* Printable Area Wrapper */}
+            <div id="printable-label" className="flex flex-col items-center justify-center p-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl space-y-3">
+              <div className="text-xs font-extrabold uppercase text-slate-500 tracking-wider">RackFlow WMS • Bin {labelPrintModal.product.isle}·{labelPrintModal.product.shelf}</div>
+              <div className="font-black text-lg text-slate-900 text-center">{labelPrintModal.product.name}</div>
+              <BarcodeSvg value={labelPrintModal.product.barcode || labelPrintModal.product.sku} width={260} height={80} />
+              <div className="flex items-center justify-between w-full text-xs font-mono text-slate-600 pt-2 border-t border-slate-200">
+                <span>SKU: {labelPrintModal.product.sku}</span>
+                <span>Category: {labelPrintModal.product.category}</span>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">SKU Code</label>
-                  <input
-                    type="text"
-                    required
-                    value={newProductSku}
-                    onChange={(e) => setNewProductSku(e.target.value)}
-                    placeholder="e.g. MUG-11W"
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl uppercase font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Category</label>
-                  <input
-                    type="text"
-                    value={newProductCategory}
-                    onChange={(e) => setNewProductCategory(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Aisle</label>
-                  <input
-                    type="text"
-                    value={newProductIsle}
-                    onChange={(e) => setNewProductIsle(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Shelf Bin</label>
-                  <input
-                    type="text"
-                    value={newProductShelf}
-                    onChange={(e) => setNewProductShelf(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl font-mono"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-700">Quantity</label>
-                  <input
-                    type="number"
-                    value={newProductQty}
-                    onChange={(e) => setNewProductQty(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-                <button type="button" onClick={() => setAddProductModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Cancel</button>
-                <button type="submit" className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-2xs">Save Product</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ================= INSPECTED SHELF MODAL ================= */}
-      {inspectedShelf && (
-        <div className="print:hidden fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-              <h3 className="text-lg font-extrabold">Shelf Inspector: {inspectedShelf.shelfName}</h3>
-              <button onClick={() => setInspectedShelf(null)} className="w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center">
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
-            <div className="p-6 space-y-4">
-              {products.filter(p => p.shelf && p.shelf.toUpperCase() === inspectedShelf.shelfName.toUpperCase()).map((item) => (
-                <div key={item.id} id="thermal-label-print-area" className="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-indigo-700">{item.sku}</span>
-                    <span className="text-xs font-bold text-slate-700">{item.quantity} {item.unit}</span>
-                  </div>
-                  <h4 className="text-sm font-bold text-slate-900">{item.name}</h4>
-                  <div className="w-full py-2 bg-white text-center font-mono text-xs font-black tracking-widest border border-slate-300 rounded">
-                    ||||| |||| {item.barcode || '88501234'} |||||
-                  </div>
-                  <div className="flex justify-end pt-2 border-t border-slate-200">
-                    <button
-                      onClick={() => window.print()}
-                      className="print:hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      Print Barcode Label
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end">
-              <button onClick={() => setInspectedShelf(null)} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                onClick={() => setLabelPrintModal({ open: false, product: null, count: 1 })}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
+              >
                 Close
               </button>
+              <button
+                onClick={() => {
+                  window.print();
+                }}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Thermal Label</span>
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ================= SHIPPING LABEL GENERATOR MODAL ================= */}
-      {shippingLabelModalOrder && (
-        <div className="print:hidden fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl shadow-2xl overflow-hidden">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-              <h3 className="text-base font-bold flex items-center gap-2">
-                <Truck className="w-4 h-4 text-indigo-400" />
-                Shipping Label Generator ({shippingLabelModalOrder.orderNumber})
+      {/* ================================================================== */}
+      {/* MODAL: SHIPPING & COURIER FULFILLMENT */}
+      {/* ================================================================== */}
+      {shippingModal.open && shippingModal.order && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Truck className="w-5 h-5 text-indigo-600" />
+                <span>Generate Courier Shipping Label</span>
               </h3>
-              <button onClick={() => setShippingLabelModalOrder(null)} className="text-white"><X className="w-5 h-5" /></button>
+              <button onClick={() => setShippingModal({ open: false, order: null })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
             </div>
 
-            <div className="p-6 space-y-4">
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">Select Thermal Label Size (Any Size Supported)</label>
-                <select
-                  value={labelSize}
-                  onChange={(e) => setLabelSize(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl font-bold"
-                >
-                  <option value="4x6">4" x 6" Standard Thermal Shipping Label (Zebra / Rollo)</option>
-                  <option value="6x4">6" x 4" Landscape Thermal Shipping Label</option>
-                  <option value="4x8">4" x 8" Extended Carrier Manifest Label</option>
-                  <option value="A4">A4 Full Sheet Paper Shipping Doc</option>
-                </select>
+            <div className="space-y-4 text-xs">
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
+                <div>Order: <strong>{shippingModal.order.orderNumber}</strong> ({shippingModal.order.channel})</div>
+                <div>Customer: <strong>{shippingModal.order.customer}</strong></div>
+                <div>Destination: {shippingModal.order.address}</div>
               </div>
 
-              {/* LABEL PREVIEW BOX */}
-              <div id="shipping-label-print-area" className="bg-white p-6 rounded-2xl border-2 border-dashed border-slate-400 space-y-4 text-slate-900 shadow-inner">
-                <div className="flex items-center justify-between border-b border-slate-300 pb-3">
-                  <div>
-                    <div className="font-extrabold text-sm">{shippingLabelModalOrder.platform} CARRIER EXPRESS</div>
-                    <div className="text-[10px] font-mono text-slate-600">Tracking: TRK-99281048200018</div>
-                  </div>
-                  <div className="px-3 py-1 bg-black text-white font-mono font-black text-xs">
-                    PRIORITY
-                  </div>
-                </div>
-
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase">SHIP TO:</div>
-                  <div className="font-extrabold text-sm">{shippingLabelModalOrder.customerName}</div>
-                  <div className="text-xs text-slate-700">{shippingLabelModalOrder.shippingAddress}</div>
+                  <label className="font-bold text-slate-700 block mb-1">Select Carrier</label>
+                  <select id="ship-carrier" className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold">
+                    <option value="FedEx">FedEx Express</option>
+                    <option value="UPS">UPS Ground</option>
+                    <option value="DHL">DHL Worldwide</option>
+                    <option value="USPS">USPS Priority</option>
+                    <option value="Royal Mail">Royal Mail Tracked 24</option>
+                  </select>
                 </div>
-
-                <div className="w-full py-3 bg-slate-100 text-center font-mono text-xs font-black tracking-widest border border-slate-300">
-                  ||||| |||| |||||||| ||||| |||||||
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Package Weight (lbs)</label>
+                  <input type="text" defaultValue="3.2 lbs" className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold" />
                 </div>
               </div>
+            </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-                <button onClick={() => setShippingLabelModalOrder(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Cancel</button>
-                <button
-                  onClick={() => {
-                    window.print();
-                    setShippingLabelModalOrder(null);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-2xs"
-                >
-                  <Printer className="w-4 h-4" />
-                  Print Label ({labelSize})
-                </button>
-              </div>
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+              <button onClick={() => setShippingModal({ open: false, order: null })} className="px-4 py-2 bg-slate-100 rounded-xl text-xs font-bold">Cancel</button>
+              <button
+                onClick={() => {
+                  const carrier = document.getElementById('ship-carrier').value;
+                  const trackingNum = `TRK-${Math.floor(100000000 + Math.random() * 900000000)}`;
+                  handleFulfillOrder(shippingModal.order.id, carrier, trackingNum);
+                }}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow"
+              >
+                Create Label &amp; Dispatch Order 🚀
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ================= CSS PRINT ISOLATION STYLE ================= */}
+      {/* ================================================================== */}
+      {/* GLOBAL PRINT CSS STYLING FOR THERMAL LABELS */}
+      {/* ================================================================== */}
       <style>{`
         @media print {
           body * {
-            visibility: hidden !important;
+            visibility: hidden;
           }
-          #shipping-label-print-area, #shipping-label-print-area *, #thermal-label-print-area, #thermal-label-print-area * {
-            visibility: visible !important;
+          #printable-label, #printable-label * {
+            visibility: visible;
           }
-          #shipping-label-print-area, #thermal-label-print-area {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            height: 100% !important;
+          #printable-label {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
             border: none !important;
-            box-shadow: none !important;
             background: white !important;
-            margin: 0 !important;
-            padding: 10mm !important;
           }
         }
       `}</style>
+
     </div>
   );
 }
