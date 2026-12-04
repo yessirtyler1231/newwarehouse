@@ -2,49 +2,27 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Layers,
   Search,
-  Shield,
   User,
   Bell,
   MapPin,
   X,
   Package,
-  Flag,
-  Clock,
   Plus,
   Download,
+  Upload,
   Edit3,
   Trash2,
-  Check,
-  AlertTriangle,
-  ArrowUpDown,
-  RefreshCw,
-  Users,
-  Activity,
   CheckSquare,
-  BarChart2,
   Printer,
-  Calendar,
-  Send,
-  Sliders,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  CheckCircle,
-  AlertCircle,
-  FileText,
   Scan,
-  ArrowRight,
-  ShoppingBag,
-  Truck,
-  Globe,
-  Wifi,
-  WifiOff,
-  ExternalLink,
-  Tag
+  RefreshCw,
+  CheckCircle,
+  AlertTriangle,
+  Sliders
 } from 'lucide-react';
 
 // ============================================================================
-// BARCODE SVG GENERATOR (Code-128 / ITF Pattern Simulator)
+// BARCODE SVG GENERATOR
 // ============================================================================
 function BarcodeSvg({ value, width = 220, height = 70 }) {
   const bars = useMemo(() => {
@@ -55,10 +33,9 @@ function BarcodeSvg({ value, width = 220, height = 70 }) {
       hash |= 0;
     }
     const pattern = [];
-    // Generate pseudorandom distinct barcode bars from string hash
     let currentX = 10;
     for (let i = 0; i < 28; i++) {
-      const w = (Math.abs(hash + i * 17) % 3) + 1; // 1, 2, or 3 px wide
+      const w = (Math.abs(hash + i * 17) % 3) + 1;
       const space = (Math.abs(hash + i * 31) % 3) + 1;
       pattern.push({ x: currentX, width: w });
       currentX += w + space;
@@ -183,7 +160,7 @@ const INITIAL_PRODUCTS = [
     notes: '100% polyester canvas'
   },
   {
-    id: 'p-8',
+    id: 'p-6',
     name: '15oz Heavyweight White Ceramic Mug (Case of 24)',
     sku: 'MUG-15W-HVY',
     barcode: '885012345608',
@@ -198,7 +175,7 @@ const INITIAL_PRODUCTS = [
     notes: 'Requires 15oz heater wrap'
   },
   {
-    id: 'p-9',
+    id: 'p-7',
     name: '20oz Skinny Straight Stainless Tumbler + Straw',
     sku: 'TUM-20S-WHT',
     barcode: '885012345609',
@@ -214,32 +191,18 @@ const INITIAL_PRODUCTS = [
   }
 ];
 
-const INITIAL_CHANNELS = [
-  { id: 'shop-1', name: 'Shopify Store (Main US)', type: 'Shopify', status: 'Connected', storeUrl: 'rackflow-store.myshopify.com', autoSync: true, lastSynced: '2026-06-06 10:14', ordersPending: 3 },
-  { id: 'ebay-1', name: 'eBay Global Marketplace', type: 'eBay', status: 'Connected', storeUrl: 'ebay.com/str/rackflow', autoSync: true, lastSynced: '2026-06-06 09:55', ordersPending: 2 }
-];
-
-const INITIAL_ORDERS = [
-  { id: 'ord-101', channel: 'Shopify', orderNumber: '#1094', customer: 'Acme Graphics Ltd', items: [{ sku: 'MUG-11W-ORCA', qty: 4 }], status: 'Unfulfilled', carrier: 'FedEx', shippingService: 'Ground Home', total: 180.00, address: '742 Evergreen Terrace, Springfield, OR 97477' },
-  { id: 'ord-102', channel: 'eBay', orderNumber: '#15-99211', customer: 'Johnathan Smith', items: [{ sku: 'PHN-IP16P', qty: 1 }, { sku: 'TEX-TOT-3842', qty: 2 }], status: 'Unfulfilled', carrier: 'UPS', shippingService: 'Express Saver', total: 64.50, address: '124 Conch Street, Bikini Bottom, CA 90210' },
-  { id: 'ord-103', channel: 'Shopify', orderNumber: '#1095', customer: 'PrintCraft Studio', items: [{ sku: 'DTF-FLM-60', qty: 2 }], status: 'Processing', carrier: 'DHL', shippingService: 'Express Worldwide', total: 240.00, address: '55 Wall Street, New York, NY 10005' }
-];
-
 const INITIAL_USERS = [
-  { id: 'u-admin', name: 'Sarah Jenkins', role: 'Admin', title: 'Warehouse Operations Manager', lastLogin: '2026-06-06 08:30' },
-  { id: 'u-sup', name: 'Marcus Vance', role: 'Supervisor', title: 'Shift Supervisor', lastLogin: '2026-06-06 09:00' },
-  { id: 'u-staff-1', name: 'Liam Carter', role: 'Warehouse Staff', title: 'Picking & Packing Associate', lastLogin: '2026-06-06 07:45' }
+  { id: 'u-admin', name: 'Sarah Jenkins', role: 'Admin', title: 'Warehouse Operations Manager' },
+  { id: 'u-sup', name: 'Marcus Vance', role: 'Supervisor', title: 'Shift Supervisor' },
+  { id: 'u-staff-1', name: 'Liam Carter', role: 'Warehouse Staff', title: 'Picking & Packing Associate' }
 ];
 
 const STORAGE_KEYS = {
-  ISLES: 'rackflow_wms_isles_v5',
-  PRODUCTS: 'rackflow_wms_products_v5',
-  CHANNELS: 'rackflow_wms_channels_v5',
-  ORDERS: 'rackflow_wms_orders_v5',
-  USERS: 'rackflow_wms_users_v5',
-  ACTIVE_USER: 'rackflow_wms_active_user_v5',
-  ACTIVITIES: 'rackflow_wms_activities_v5',
-  NOTIFICATIONS: 'rackflow_wms_notifs_v5'
+  ISLES: 'rackflow_wms_isles_v6',
+  PRODUCTS: 'rackflow_wms_products_v6',
+  USERS: 'rackflow_wms_users_v6',
+  ACTIVE_USER: 'rackflow_wms_active_user_v6',
+  ACTIVITIES: 'rackflow_wms_activities_v6'
 };
 
 export default function App() {
@@ -263,8 +226,7 @@ export default function App() {
     return {
       isAdmin: role === 'Admin',
       isSupervisor: role === 'Admin' || role === 'Supervisor',
-      canEdit: role === 'Admin' || role === 'Supervisor' || role === 'Warehouse Staff',
-      isReadOnly: role === 'Read Only'
+      canEdit: role === 'Admin' || role === 'Supervisor' || role === 'Warehouse Staff'
     };
   }, [currentUser]);
 
@@ -278,90 +240,30 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
   });
 
-  const [channels, setChannels] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.CHANNELS);
-    return saved ? JSON.parse(saved) : INITIAL_CHANNELS;
-  });
-
-  const [orders, setOrders] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.ORDERS);
-    return saved ? JSON.parse(saved) : INITIAL_ORDERS;
-  });
-
   const [activities, setActivities] = useState([
     { id: 'act-1', timestamp: '2026-06-06 09:12', userName: 'Liam Carter', action: 'Picked 4 units', sku: 'MUG-11W-ORCA', shelf: 'AA-1' },
-    { id: 'act-2', timestamp: '2026-06-06 08:50', userName: 'Sarah Jenkins', action: 'Synced Shopify Orders', sku: 'SYSTEM', shelf: 'API' }
-  ]);
-
-  const [notifications, setNotifications] = useState([
-    { id: 'notif-1', type: 'LOW_STOCK', title: 'Low Stock Alert', message: '20oz Skinny Straight Stainless Tumbler (TUM-20S-WHT) has fallen to 12 pcs.', timestamp: '2026-06-06 09:30', read: false }
+    { id: 'act-2', timestamp: '2026-06-06 08:50', userName: 'Sarah Jenkins', action: 'System initialized & zones loaded', sku: 'SYSTEM', shelf: 'ALL' }
   ]);
 
   // Navigation & UI States
-  const [activeTab, setActiveTab] = useState('map'); // map, inventory, channels, shipping, analytics, reports
+  const [activeTab, setActiveTab] = useState('map'); // map, inventory, stocktake, analytics
   const [selectedZone, setSelectedZone] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [mapZoom, setMapZoom] = useState(1);
   const [stocktakeMode, setStocktakeMode] = useState(false);
-  const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
-  const [barcodeSearchCode, setBarcodeSearchCode] = useState('');
   
-  // Modals & Inspection
+  // Modals
   const [inspectedShelf, setInspectedShelf] = useState(null);
   const [productModalState, setProductModalState] = useState({ open: false, product: null });
-  const [labelPrintModal, setLabelPrintModal] = useState({ open: false, product: null, count: 1 });
-  const [shippingModal, setShippingModal] = useState({ open: false, order: null });
+  const [labelPrintModal, setLabelPrintModal] = useState({ open: false, product: null });
+  const [csvImportModal, setCsvImportModal] = useState(false);
+  const [csvText, setCsvText] = useState('');
   const [toast, setToast] = useState(null);
-
-  // USB Barcode Scanner Keyboard Wedge Listener
-  const scannerBufferRef = useRef('');
-  const scannerTimerRef = useRef(null);
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      // Ignore if typing in input fields
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
-        return;
-      }
-
-      if (e.key === 'Enter') {
-        const scannedCode = scannerBufferRef.current.trim();
-        if (scannedCode.length >= 3) {
-          handleScannedBarcode(scannedCode);
-        }
-        scannerBufferRef.current = '';
-        if (scannerTimerRef.current) clearTimeout(scannerTimerRef.current);
-      } else if (e.key.length === 1) {
-        scannerBufferRef.current += e.key;
-        if (scannerTimerRef.current) clearTimeout(scannerTimerRef.current);
-        scannerTimerRef.current = setTimeout(() => {
-          scannerBufferRef.current = '';
-        }, 120); // quick scanner typing threshold
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [products]);
-
-  const handleScannedBarcode = (code) => {
-    const cleanCode = code.toUpperCase();
-    const found = products.find(p => p.sku.toUpperCase() === cleanCode || (p.barcode && p.barcode.toUpperCase() === cleanCode));
-    if (found) {
-      setInspectedShelf({ isleCode: found.isle, shelfName: found.shelf });
-      setActiveTab('map');
-      notify(`Scanner Wedge: Found ${found.name} at ${found.isle}·${found.shelf}`);
-    } else {
-      notify(`Scanned barcode "${code}" not found in inventory`, 'info');
-    }
-  };
 
   // Persistence
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.ISLES, JSON.stringify(isles)); }, [isles]);
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products)); }, [products]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.CHANNELS, JSON.stringify(channels)); }, [channels]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders)); }, [orders]);
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.ACTIVE_USER, activeUserId); }, [activeUserId]);
 
   const notify = (msg, type = 'success') => {
@@ -441,35 +343,72 @@ export default function App() {
     });
   }, [products, searchQuery, statusFilter]);
 
-  // Sync Channels Simulation
-  const handleSyncChannels = () => {
-    notify('Connecting to Shopify & eBay API endpoints...');
-    setTimeout(() => {
-      const newOrder = {
-        id: `ord-${Date.now().toString().slice(-3)}`,
-        channel: Math.random() > 0.5 ? 'Shopify' : 'eBay',
-        orderNumber: `#${Math.floor(1000 + Math.random() * 9000)}`,
-        customer: 'Global Print & Supply Co',
-        items: [{ sku: products[Math.floor(Math.random() * products.length)].sku, qty: Math.floor(1 + Math.random() * 3) }],
-        status: 'Unfulfilled',
-        carrier: 'FedEx',
-        shippingService: 'Home Delivery',
-        total: Math.round((40 + Math.random() * 150) * 100) / 100,
-        address: '88 Innovation Way, Austin, TX 78701'
-      };
-      setOrders(prev => [newOrder, ...prev]);
-      setChannels(prev => prev.map(c => ({ ...c, lastSynced: new Date().toISOString().replace('T', ' ').substring(0, 16), ordersPending: c.ordersPending + 1 })));
-      logActivity('Live API Sync: Pulled 1 new marketplace order', newOrder.items[0].sku, 'API');
-      notify(`Successfully synced! New order ${newOrder.orderNumber} ingested from ${newOrder.channel}.`);
-    }, 1200);
+  // CSV Export
+  const handleExportCSV = () => {
+    const headers = ['Name', 'SKU', 'Barcode', 'Category', 'Aisle', 'Shelf', 'Quantity', 'MaxCapacity', 'Unit', 'LowStockThreshold', 'Notes'];
+    const rows = products.map(p => [
+      `"${(p.name || '').replace(/"/g, '""')}"`,
+      `"${p.sku}"`,
+      `"${p.barcode || ''}"`,
+      `"${p.category}"`,
+      `"${p.isle}"`,
+      `"${p.shelf}"`,
+      p.quantity,
+      p.maxCapacity || 100,
+      `"${p.unit}"`,
+      p.low_stock_threshold,
+      `"${(p.notes || '').replace(/"/g, '""')}"`
+    ]);
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `rackflow_inventory_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    notify('Inventory successfully exported to CSV');
   };
 
-  // Fulfill & Ship Order
-  const handleFulfillOrder = (orderId, carrier, trackingNumber) => {
-    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: 'Fulfilled', trackingNumber, carrier } : o));
-    logActivity(`Shipped order via ${carrier}`, 'MULTIPLE', 'Packing Station');
-    notify(`Order marked as fulfilled. Tracking #${trackingNumber} dispatched to channel.`);
-    setShippingModal({ open: false, order: null });
+  // CSV Import
+  const handleImportCSV = () => {
+    try {
+      const lines = csvText.trim().split('\n');
+      if (lines.length < 2) {
+        notify('CSV data is empty or invalid format', 'info');
+        return;
+      }
+      let addedCount = 0;
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
+        if (cols.length >= 7) {
+          const [name, sku, barcode, category, isle, shelf, qty, maxCap, unit, thresh, notes] = cols;
+          const newProd = {
+            id: `p-${Date.now()}-${i}`,
+            name: name || 'Imported Item',
+            sku: sku || `SKU-${i}`,
+            barcode: barcode || '',
+            category: category || 'General',
+            isle: isle || 'AA',
+            shelf: shelf || 'AA-1',
+            quantity: Number(qty) || 10,
+            maxCapacity: Number(maxCap) || 100,
+            unit: unit || 'pcs',
+            low_stock_threshold: Number(thresh) || 10,
+            notes: notes || ''
+          };
+          setProducts(prev => [newProd, ...prev]);
+          addedCount++;
+        }
+      }
+      logActivity(`Imported ${addedCount} products via CSV`, 'BULLET', 'CSV Import');
+      notify(`Successfully imported ${addedCount} products!`);
+      setCsvImportModal(false);
+      setCsvText('');
+    } catch (err) {
+      notify('Error parsing CSV format. Please verify columns.', 'info');
+    }
   };
 
   const zoneGroups = useMemo(() => {
@@ -492,8 +431,8 @@ export default function App() {
       
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 text-sm font-semibold animate-slide-up">
-          <span className={`w-3 h-3 rounded-full ${toast.type === 'info' ? 'bg-sky-400' : 'bg-emerald-400 animate-pulse'}`} />
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-slate-700 text-sm font-semibold">
+          <span className={`w-3 h-3 rounded-full ${toast.type === 'info' ? 'bg-sky-400' : 'bg-emerald-400'}`} />
           <span>{toast.msg}</span>
         </div>
       )}
@@ -502,7 +441,7 @@ export default function App() {
       {stocktakeMode && (
         <div className="bg-amber-600 text-white px-4 py-2 text-center text-xs font-extrabold flex items-center justify-center gap-2 shadow-inner z-40">
           <AlertTriangle className="w-4 h-4 animate-bounce" />
-          <span>STOCKTAKE MODE ACTIVE: Physical barcode auditing enabled. All scans log direct audit counts.</span>
+          <span>STOCKTAKE MODE ACTIVE: Physical auditing interface enabled. All counts logged for audit verification.</span>
           <button onClick={() => setStocktakeMode(false)} className="ml-4 bg-black/30 hover:bg-black/50 px-3 py-1 rounded text-[11px]">
             Exit Stocktake
           </button>
@@ -524,7 +463,7 @@ export default function App() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 hidden sm:block">
-                Enterprise WMS with Live Shopify/eBay Sync &amp; Thermal Printing
+                Enterprise Warehouse Locating, Inventory &amp; Stock Control
               </p>
             </div>
           </div>
@@ -544,33 +483,34 @@ export default function App() {
               📦 Inventory ({products.length})
             </button>
             <button
-              onClick={() => setActiveTab('channels')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'channels' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              onClick={() => setActiveTab('stocktake')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'stocktake' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
-              🛍️ Shopify &amp; eBay
-            </button>
-            <button
-              onClick={() => setActiveTab('shipping')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'shipping' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
-            >
-              🚚 Shipping &amp; Labels
+              📋 Stocktake Audit
             </button>
             <button
               onClick={() => setActiveTab('analytics')}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'analytics' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
-              📊 Analytics
+              📊 Analytics &amp; Logs
             </button>
           </nav>
 
           <div className="flex items-center gap-2.5">
             <button
-              onClick={() => setBarcodeModalOpen(true)}
-              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition"
-              title="USB / Bluetooth Barcode Scanner"
+              onClick={() => setCsvImportModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition"
             >
-              <Scan className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Scanner Ready</span>
+              <Upload className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Import CSV</span>
+            </button>
+
+            <button
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Export CSV</span>
             </button>
 
             <div className="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5">
@@ -617,12 +557,12 @@ export default function App() {
             <div className="text-base font-extrabold text-slate-700">{warehouseStats.emptyShelves} Bins</div>
           </div>
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Low Stock Alerts</div>
+            <div className="text-[11px] font-bold text-slate-500">Low Stock Warnings</div>
             <div className="text-base font-extrabold text-amber-700">{warehouseStats.lowStock} Items</div>
           </div>
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Pending Orders</div>
-            <div className="text-base font-extrabold text-emerald-600">{orders.filter(o => o.status === 'Unfulfilled').length} Orders</div>
+            <div className="text-[11px] font-bold text-slate-500">Out of Stock</div>
+            <div className="text-base font-extrabold text-rose-600">{warehouseStats.outOfStock} Items</div>
           </div>
         </div>
       </div>
@@ -662,9 +602,9 @@ export default function App() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => setMapZoom(z => Math.max(0.75, z - 0.1))} className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200"><ZoomOut className="w-4 h-4" /></button>
+                <button onClick={() => setMapZoom(z => Math.max(0.75, z - 0.1))} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Zoom -</button>
                 <span className="text-xs font-bold w-12 text-center">{Math.round(mapZoom * 100)}%</span>
-                <button onClick={() => setMapZoom(z => Math.min(1.3, z + 0.1))} className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200"><ZoomIn className="w-4 h-4" /></button>
+                <button onClick={() => setMapZoom(z => Math.min(1.3, z + 0.1))} className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold">Zoom +</button>
               </div>
             </div>
 
@@ -815,7 +755,7 @@ export default function App() {
 
                       <div className="flex flex-col gap-2.5">
                         <button
-                          onClick={() => setLabelPrintModal({ open: true, product: productInBin, count: 1 })}
+                          onClick={() => setLabelPrintModal({ open: true, product: productInBin })}
                           className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow"
                         >
                           <Printer className="w-4 h-4 text-indigo-400" />
@@ -918,7 +858,7 @@ export default function App() {
                         <td className="p-3.5 font-mono text-slate-600">{p.barcode || 'N/A'}</td>
                         <td className="p-3.5 text-right space-x-2">
                           <button
-                            onClick={() => setLabelPrintModal({ open: true, product: p, count: 1 })}
+                            onClick={() => setLabelPrintModal({ open: true, product: p })}
                             className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition"
                             title="Print Barcode Label"
                           >
@@ -941,132 +881,46 @@ export default function App() {
         )}
 
         {/* ================================================================== */}
-        {/* TAB 3: SHOPIFY & EBAY INTEGRATION */}
+        {/* TAB 3: STOCKTAKE AUDIT */}
         {/* ================================================================== */}
-        {activeTab === 'channels' && (
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
-                <div>
-                  <h3 className="font-extrabold text-lg text-slate-900">Connected Sales Channels</h3>
-                  <p className="text-xs text-slate-500">Real-time API synchronization with Shopify stores and eBay global accounts.</p>
-                </div>
-                <button
-                  onClick={handleSyncChannels}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
-                >
-                  <RefreshCw className="w-4 h-4 animate-spin-slow" />
-                  <span>Sync All Channels Now</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {channels.map((chan) => (
-                  <div key={chan.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <Globe className="w-5 h-5 text-indigo-600" />
-                        <div>
-                          <h4 className="font-extrabold text-sm text-slate-900">{chan.name}</h4>
-                          <p className="text-xs text-slate-500 font-mono">{chan.storeUrl}</p>
-                        </div>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 flex items-center gap-1">
-                        <Wifi className="w-3 h-3" /> {chan.status}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
-                      <span className="text-slate-500">Last Synced: <strong className="text-slate-800">{chan.lastSynced}</strong></span>
-                      <span className="font-bold text-indigo-700">{chan.ordersPending} pending orders</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Ingested Orders Queue */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-base text-slate-900">Channel Orders Ready for Fulfillment</h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 text-slate-500 font-extrabold uppercase border-b border-slate-200">
-                      <th className="p-3.5">Channel / Order</th>
-                      <th className="p-3.5">Customer &amp; Address</th>
-                      <th className="p-3.5">SKU &amp; Items</th>
-                      <th className="p-3.5">Status</th>
-                      <th className="p-3.5 text-right">Fulfillment</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {orders.map((ord) => (
-                      <tr key={ord.id} className="hover:bg-slate-50 transition">
-                        <td className="p-3.5">
-                          <span className="font-extrabold text-slate-900">{ord.orderNumber}</span>
-                          <div className="text-[11px] font-bold text-indigo-600">{ord.channel}</div>
-                        </td>
-                        <td className="p-3.5">
-                          <div className="font-bold text-slate-800">{ord.customer}</div>
-                          <div className="text-[11px] text-slate-500">{ord.address}</div>
-                        </td>
-                        <td className="p-3.5">
-                          {ord.items.map((it, idx) => (
-                            <div key={idx} className="font-mono text-slate-700">
-                              {it.sku} <span className="font-bold text-indigo-700">(x{it.qty})</span>
-                            </div>
-                          ))}
-                        </td>
-                        <td className="p-3.5">
-                          <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${ord.status === 'Fulfilled' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                            {ord.status}
-                          </span>
-                        </td>
-                        <td className="p-3.5 text-right">
-                          {ord.status === 'Unfulfilled' ? (
-                            <button
-                              onClick={() => setShippingModal({ open: true, order: ord })}
-                              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition shadow"
-                            >
-                              Pack &amp; Ship Label 🚚
-                            </button>
-                          ) : (
-                            <span className="text-emerald-700 font-bold">Shipped ({ord.carrier})</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================================================================== */}
-        {/* TAB 4: SHIPPING & LABELS */}
-        {/* ================================================================== */}
-        {activeTab === 'shipping' && (
+        {activeTab === 'stocktake' && (
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-6">
-            <div>
-              <h3 className="font-extrabold text-lg text-slate-900">Carrier Shipping &amp; Thermal Label Central</h3>
-              <p className="text-xs text-slate-500">Generate 4x6 thermal shipping labels and standard packing slips for FedEx, UPS, DHL, USPS, and Royal Mail.</p>
+            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+              <div>
+                <h3 className="font-extrabold text-lg text-slate-900">Physical Stocktake &amp; Audit Center</h3>
+                <p className="text-xs text-slate-500">Perform cycle counts, verify bin counts, and reconcile warehouse stock discrepancies.</p>
+              </div>
+              <button
+                onClick={() => setStocktakeMode(!stocktakeMode)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${stocktakeMode ? 'bg-amber-500 text-amber-950' : 'bg-slate-900 text-white'}`}
+              >
+                {stocktakeMode ? 'Disable Stocktake Mode' : 'Enable Stocktake Mode'}
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {orders.filter(o => o.status === 'Unfulfilled').map(ord => (
-                <div key={ord.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-sm">{ord.orderNumber} ({ord.channel})</span>
-                    <span className="text-xs font-bold text-indigo-600">${ord.total.toFixed(2)}</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {products.map(p => (
+                <div key={p.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-4">
+                  <div>
+                    <span className="font-extrabold text-sm text-slate-900">{p.name}</span>
+                    <div className="text-xs text-slate-500 font-mono">SKU: {p.sku} | Location: {p.isle}·{p.shelf}</div>
                   </div>
-                  <p className="text-xs text-slate-600 truncate">Customer: <strong>{ord.customer}</strong></p>
-                  <button
-                    onClick={() => setShippingModal({ open: true, order: ord })}
-                    className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow"
-                  >
-                    Generate Shipping Label 🖨️
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="font-black text-indigo-700 text-sm">{p.quantity} {p.unit}</span>
+                    <button
+                      onClick={() => {
+                        const newQty = Number(prompt(`Enter physical count for ${p.sku}:`, p.quantity));
+                        if (!isNaN(newQty)) {
+                          setProducts(prev => prev.map(item => item.id === p.id ? { ...item, quantity: newQty } : item));
+                          logActivity(`Stocktake Audit count adjusted to ${newQty}`, p.sku, p.shelf);
+                          notify(`Updated ${p.sku} count to ${newQty}`);
+                        }
+                      }}
+                      className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700"
+                    >
+                      Audit Count
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1074,7 +928,7 @@ export default function App() {
         )}
 
         {/* ================================================================== */}
-        {/* TAB 5: ANALYTICS */}
+        {/* TAB 4: ANALYTICS & ACTIVITY LOGS */}
         {/* ================================================================== */}
         {activeTab === 'analytics' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1113,7 +967,7 @@ export default function App() {
 
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
               <h3 className="font-extrabold text-base text-slate-900">Activity Audit Stream</h3>
-              <div className="space-y-2.5 max-h-[280px] overflow-y-auto">
+              <div className="space-y-2.5 max-h-[300px] overflow-y-auto">
                 {activities.map((act) => (
                   <div key={act.id} className="text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
                     <div>
@@ -1130,7 +984,7 @@ export default function App() {
       </main>
 
       {/* ================================================================== */}
-      {/* MODAL: PRINT BARCODE LABEL (THERMAL ISOLATED PRINT CSS) */}
+      {/* MODAL: PRINT BARCODE LABEL */}
       {/* ================================================================== */}
       {labelPrintModal.open && labelPrintModal.product && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -1140,10 +994,9 @@ export default function App() {
                 <Printer className="w-5 h-5 text-indigo-600" />
                 <span>Thermal Barcode Label (4x2 in)</span>
               </h3>
-              <button onClick={() => setLabelPrintModal({ open: false, product: null, count: 1 })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
+              <button onClick={() => setLabelPrintModal({ open: false, product: null })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
             </div>
 
-            {/* Printable Area Wrapper */}
             <div id="printable-label" className="flex flex-col items-center justify-center p-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl space-y-3">
               <div className="text-xs font-extrabold uppercase text-slate-500 tracking-wider">RackFlow WMS • Bin {labelPrintModal.product.isle}·{labelPrintModal.product.shelf}</div>
               <div className="font-black text-lg text-slate-900 text-center">{labelPrintModal.product.name}</div>
@@ -1156,15 +1009,13 @@ export default function App() {
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
-                onClick={() => setLabelPrintModal({ open: false, product: null, count: 1 })}
+                onClick={() => setLabelPrintModal({ open: false, product: null })}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold"
               >
                 Close
               </button>
               <button
-                onClick={() => {
-                  window.print();
-                }}
+                onClick={() => window.print()}
                 className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2"
               >
                 <Printer className="w-4 h-4" />
@@ -1176,55 +1027,27 @@ export default function App() {
       )}
 
       {/* ================================================================== */}
-      {/* MODAL: SHIPPING & COURIER FULFILLMENT */}
+      {/* MODAL: CSV IMPORT */}
       {/* ================================================================== */}
-      {shippingModal.open && shippingModal.order && (
+      {csvImportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Truck className="w-5 h-5 text-indigo-600" />
-                <span>Generate Courier Shipping Label</span>
-              </h3>
-              <button onClick={() => setShippingModal({ open: false, order: null })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
+              <h3 className="font-extrabold text-base text-slate-900">Import Inventory via CSV</h3>
+              <button onClick={() => setCsvImportModal(false)} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
             </div>
-
-            <div className="space-y-4 text-xs">
-              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1">
-                <div>Order: <strong>{shippingModal.order.orderNumber}</strong> ({shippingModal.order.channel})</div>
-                <div>Customer: <strong>{shippingModal.order.customer}</strong></div>
-                <div>Destination: {shippingModal.order.address}</div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Select Carrier</label>
-                  <select id="ship-carrier" className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold">
-                    <option value="FedEx">FedEx Express</option>
-                    <option value="UPS">UPS Ground</option>
-                    <option value="DHL">DHL Worldwide</option>
-                    <option value="USPS">USPS Priority</option>
-                    <option value="Royal Mail">Royal Mail Tracked 24</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-bold text-slate-700 block mb-1">Package Weight (lbs)</label>
-                  <input type="text" defaultValue="3.2 lbs" className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold" />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
-              <button onClick={() => setShippingModal({ open: false, order: null })} className="px-4 py-2 bg-slate-100 rounded-xl text-xs font-bold">Cancel</button>
-              <button
-                onClick={() => {
-                  const carrier = document.getElementById('ship-carrier').value;
-                  const trackingNum = `TRK-${Math.floor(100000000 + Math.random() * 900000000)}`;
-                  handleFulfillOrder(shippingModal.order.id, carrier, trackingNum);
-                }}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow"
-              >
-                Create Label &amp; Dispatch Order 🚀
+            <p className="text-xs text-slate-500">Paste CSV data below with headers (Name, SKU, Barcode, Category, Aisle, Shelf, Quantity, MaxCapacity, Unit, LowStockThreshold, Notes):</p>
+            <textarea
+              rows={6}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              placeholder="Name,SKU,Barcode,Category,Aisle,Shelf,Quantity,MaxCapacity,Unit,LowStockThreshold,Notes..."
+              className="w-full p-3 font-mono text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button onClick={() => setCsvImportModal(false)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs font-bold">Cancel</button>
+              <button onClick={handleImportCSV} className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
+                Import CSV Data
               </button>
             </div>
           </div>
