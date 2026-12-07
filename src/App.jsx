@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Layers,
   Search,
@@ -14,11 +14,13 @@ import {
   Trash2,
   CheckSquare,
   Printer,
-  Scan,
-  RefreshCw,
   CheckCircle,
   AlertTriangle,
-  Sliders
+  Sliders,
+  Settings,
+  Shield,
+  Check,
+  ArrowRight
 } from 'lucide-react';
 
 // ============================================================================
@@ -197,12 +199,17 @@ const INITIAL_USERS = [
   { id: 'u-staff-1', name: 'Liam Carter', role: 'Warehouse Staff', title: 'Picking & Packing Associate' }
 ];
 
+const INITIAL_REQUESTS = [
+  { id: 'req-1', productId: 'p-7', productName: '20oz Skinny Straight Stainless Tumbler + Straw', sku: 'TUM-20S-WHT', shelf: 'B-4', requestedBy: 'Liam Carter (Warehouse Staff)', status: 'PENDING', date: '2026-06-06 09:30' }
+];
+
 const STORAGE_KEYS = {
-  ISLES: 'rackflow_wms_isles_v6',
-  PRODUCTS: 'rackflow_wms_products_v6',
-  USERS: 'rackflow_wms_users_v6',
-  ACTIVE_USER: 'rackflow_wms_active_user_v6',
-  ACTIVITIES: 'rackflow_wms_activities_v6'
+  ISLES: 'rackflow_wms_isles_v7',
+  PRODUCTS: 'rackflow_wms_products_v7',
+  USERS: 'rackflow_wms_users_v7',
+  ACTIVE_USER: 'rackflow_wms_active_user_v7',
+  REQUESTS: 'rackflow_wms_requests_v7',
+  ACTIVITIES: 'rackflow_wms_activities_v7'
 };
 
 export default function App() {
@@ -226,7 +233,8 @@ export default function App() {
     return {
       isAdmin: role === 'Admin',
       isSupervisor: role === 'Admin' || role === 'Supervisor',
-      canEdit: role === 'Admin' || role === 'Supervisor' || role === 'Warehouse Staff'
+      canEdit: role === 'Admin' || role === 'Supervisor',
+      isStaff: role === 'Warehouse Staff'
     };
   }, [currentUser]);
 
@@ -240,30 +248,41 @@ export default function App() {
     return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
   });
 
+  const [requests, setRequests] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEYS.REQUESTS);
+    return saved ? JSON.parse(saved) : INITIAL_REQUESTS;
+  });
+
   const [activities, setActivities] = useState([
-    { id: 'act-1', timestamp: '2026-06-06 09:12', userName: 'Liam Carter', action: 'Picked 4 units', sku: 'MUG-11W-ORCA', shelf: 'AA-1' },
-    { id: 'act-2', timestamp: '2026-06-06 08:50', userName: 'Sarah Jenkins', action: 'System initialized & zones loaded', sku: 'SYSTEM', shelf: 'ALL' }
+    { id: 'act-1', timestamp: '2026-06-06 09:12', userName: 'Liam Carter', action: 'Requested No Stock for TUM-20S-WHT', sku: 'TUM-20S-WHT', shelf: 'B-4' }
   ]);
 
   // Navigation & UI States
-  const [activeTab, setActiveTab] = useState('map'); // map, inventory, stocktake, analytics
+  const [activeTab, setActiveTab] = useState('map'); // map, inventory, requests, settings, analytics
   const [selectedZone, setSelectedZone] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [mapZoom, setMapZoom] = useState(1);
   const [stocktakeMode, setStocktakeMode] = useState(false);
   
-  // Modals
+  // Modals & Interactive States
   const [inspectedShelf, setInspectedShelf] = useState(null);
   const [productModalState, setProductModalState] = useState({ open: false, product: null });
+  const [auditModal, setAuditModal] = useState({ open: false, product: null });
+  const [auditInputQty, setAuditInputQty] = useState('');
   const [labelPrintModal, setLabelPrintModal] = useState({ open: false, product: null });
   const [csvImportModal, setCsvImportModal] = useState(false);
   const [csvText, setCsvText] = useState('');
+  const [bulkEditModal, setBulkEditModal] = useState(false);
+  const [bulkCategory, setBulkCategory] = useState('Drinkware');
+  const [newIsleCode, setNewIsleCode] = useState('');
+  const [newIsleName, setNewIsleName] = useState('');
   const [toast, setToast] = useState(null);
 
   // Persistence
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.ISLES, JSON.stringify(isles)); }, [isles]);
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products)); }, [products]);
+  useEffect(() => { localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests)); }, [requests]);
   useEffect(() => { localStorage.setItem(STORAGE_KEYS.ACTIVE_USER, activeUserId); }, [activeUserId]);
 
   const notify = (msg, type = 'success') => {
@@ -318,9 +337,10 @@ export default function App() {
       lowStock: low,
       outOfStock: out,
       healthyStock: healthy,
-      capacityPct
+      capacityPct,
+      pendingRequests: requests.filter(r => r.status === 'PENDING').length
     };
-  }, [products, isles]);
+  }, [products, isles, requests]);
 
   // Filtered Products
   const filteredProducts = useMemo(() => {
@@ -342,6 +362,73 @@ export default function App() {
       return true;
     });
   }, [products, searchQuery, statusFilter]);
+
+  // Handle Request No Stock (Staff Action)
+  const handleRequestNoStock = (product) => {
+    if (requests.some(r => r.productId === product.id && r.status === 'PENDING')) {
+      notify('A zero stock request is already pending for this item.', 'info');
+      return;
+    }
+    const newReq = {
+      id: `req-${Date.now()}`,
+      productId: product.id,
+      productName: product.name,
+      sku: product.sku,
+      shelf: product.shelf || 'Unassigned',
+      requestedBy: `${currentUser.name} (${currentUser.role})`,
+      status: 'PENDING',
+      date: new Date().toISOString().replace('T', ' ').substring(0, 16)
+    };
+    setRequests(prev => [newReq, ...prev]);
+    logActivity(`Requested No Stock for ${product.sku}`, product.sku, product.shelf);
+    notify(`Request sent to Admin successfully!`);
+  };
+
+  // Handle Accept Request (Admin/Supervisor)
+  const handleAcceptRequest = (reqId) => {
+    const req = requests.find(r => r.id === reqId);
+    if (!req) return;
+
+    // Zero out quantity and clear location
+    setProducts(prev => prev.map(p => {
+      if (p.id === req.productId) {
+        return { ...p, quantity: 0, isle: '', shelf: '' };
+      }
+      return p;
+    }));
+
+    setRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: 'ACCEPTED' } : r));
+    logActivity(`Accepted Zero Stock Request for ${req.sku}`, req.sku, 'Cleared');
+    notify(`Request accepted: ${req.sku} stock set to 0 and shelf cleared.`);
+  };
+
+  // Handle Reject Request (Admin/Supervisor)
+  const handleRejectRequest = (reqId) => {
+    setRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: 'REJECTED' } : r));
+    notify('Request rejected.');
+  };
+
+  // Handle Add Isle / Shelf
+  const handleAddIsle = (e) => {
+    e.preventDefault();
+    if (!newIsleCode.trim()) return;
+    const code = newIsleCode.trim().toUpperCase();
+    if (isles.some(i => i.code === code)) {
+      notify('Aisle code already exists!', 'info');
+      return;
+    }
+    const newIsleObj = {
+      id: `is-${Date.now()}`,
+      zone: `Group ${code.charAt(0)}`,
+      code,
+      name: newIsleName.trim() || `Row ${code}`,
+      shelves: buildShelves(code, 8)
+    };
+    setIsles(prev => [...prev, newIsleObj]);
+    setNewIsleCode('');
+    setNewIsleName('');
+    notify(`Successfully created Aisle ${code} with 8 shelving tiers!`);
+  };
 
   // CSV Export
   const handleExportCSV = () => {
@@ -402,7 +489,7 @@ export default function App() {
           addedCount++;
         }
       }
-      logActivity(`Imported ${addedCount} products via CSV`, 'BULLET', 'CSV Import');
+      logActivity(`Imported ${addedCount} products via CSV`, 'BULK', 'CSV Import');
       notify(`Successfully imported ${addedCount} products!`);
       setCsvImportModal(false);
       setCsvText('');
@@ -472,7 +559,7 @@ export default function App() {
           <nav className="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 overflow-x-auto max-w-full">
             <button
               onClick={() => setActiveTab('map')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'map' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'map' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
               🗺️ Map ({isles.length})
             </button>
@@ -483,27 +570,29 @@ export default function App() {
               📦 Inventory ({products.length})
             </button>
             <button
-              onClick={() => setActiveTab('stocktake')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'stocktake' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              onClick={() => setActiveTab('requests')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition relative ${activeTab === 'requests' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
-              📋 Stocktake Audit
+              🔔 Notifications {warehouseStats.pendingRequests > 0 && <span className="ml-1.5 px-1.5 py-0.2 bg-rose-500 text-white text-[10px] rounded-full">{warehouseStats.pendingRequests}</span>}
             </button>
             <button
-              onClick={() => setActiveTab('analytics')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'analytics' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
+              onClick={() => setActiveTab('settings')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'settings' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'}`}
             >
-              📊 Analytics &amp; Logs
+              ⚙️ Settings &amp; Setup
             </button>
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => setCsvImportModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition"
-            >
-              <Upload className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Import CSV</span>
-            </button>
+            {permissions.canEdit && (
+              <button
+                onClick={() => setCsvImportModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition"
+              >
+                <Upload className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Import CSV</span>
+              </button>
+            )}
 
             <button
               onClick={handleExportCSV}
@@ -556,12 +645,20 @@ export default function App() {
             <div className="text-[11px] font-bold text-slate-500">Empty Shelves</div>
             <div className="text-base font-extrabold text-slate-700">{warehouseStats.emptyShelves} Bins</div>
           </div>
-          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Low Stock Warnings</div>
+          <div
+            onClick={() => setStatusFilter('LOW')}
+            className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-amber-400 transition"
+            title="Click to filter low stock items"
+          >
+            <div className="text-[11px] font-bold text-slate-500">Low Stock (Click)</div>
             <div className="text-base font-extrabold text-amber-700">{warehouseStats.lowStock} Items</div>
           </div>
-          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Out of Stock</div>
+          <div
+            onClick={() => setStatusFilter('OUT')}
+            className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:border-rose-400 transition"
+            title="Click to filter out of stock items"
+          >
+            <div className="text-[11px] font-bold text-slate-500">Out of Stock (Click)</div>
             <div className="text-base font-extrabold text-rose-600">{warehouseStats.outOfStock} Items</div>
           </div>
         </div>
@@ -570,7 +667,7 @@ export default function App() {
       <main className="flex-1 max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
 
         {/* ================================================================== */}
-        {/* TAB 1: INTERACTIVE WAREHOUSE MAP */}
+        {/* TAB 1: INTERACTIVE INDUSTRIAL RACKING MAP */}
         {/* ================================================================== */}
         {activeTab === 'map' && (
           <div className="space-y-6">
@@ -608,47 +705,49 @@ export default function App() {
               </div>
             </div>
 
-            {/* Warehouse Visualizer Grid */}
+            {/* Realistic Industrial Racking Visualizer Grid */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs overflow-x-auto">
               <div style={{ transform: `scale(${mapZoom})`, transformOrigin: 'top left', transition: 'transform 0.2s ease' }} className="space-y-8 min-w-[920px]">
                 {visibleZoneGroups.map(([zoneName, zoneIsles]) => (
-                  <div key={zoneName} className="space-y-3">
-                    <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                      <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                  <div key={zoneName} className="space-y-4">
+                    <div className="flex items-center justify-between border-b-2 border-slate-300 pb-2">
+                      <h3 className="text-sm font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
                         <MapPin className="w-4 h-4 text-indigo-600" />
-                        <span>{zoneName} Racking Zones</span>
+                        <span>{zoneName} Industrial Racking Bays</span>
                       </h3>
-                      <span className="text-xs font-bold text-slate-400">{zoneIsles.length} Aisles configured</span>
+                      <span className="text-xs font-bold text-slate-500">{zoneIsles.length} Heavy-Duty Racks Configured</span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                       {zoneIsles.map((isle) => (
-                        <div key={isle.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="font-extrabold text-sm text-slate-900 flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-indigo-600" />
-                              Aisle {isle.code} ({isle.name})
+                        <div key={isle.id} className="bg-slate-900 text-white border-2 border-slate-700 rounded-2xl p-4 shadow-xl space-y-3 relative overflow-hidden">
+                          {/* Industrial Racking Frame Header */}
+                          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                            <span className="font-black text-xs text-indigo-400 tracking-wider flex items-center gap-1.5">
+                              <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500 shadow-inner" />
+                              RACK BAY {isle.code} ({isle.name})
                             </span>
-                            <span className="text-[11px] font-bold text-slate-500">{isle.shelves.length} Shelves</span>
+                            <span className="text-[10px] font-bold text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">4-Tier Beam</span>
                           </div>
 
-                          <div className="grid grid-cols-4 gap-2">
+                          {/* Racking Shelves Structure */}
+                          <div className="space-y-2">
                             {isle.shelves.map((shelfName) => {
                               const itemOnShelf = products.find(p => p.isle === isle.code && p.shelf && p.shelf.toUpperCase() === shelfName.toUpperCase());
                               const isInspected = inspectedShelf && inspectedShelf.isleCode === isle.code && inspectedShelf.shelfName === shelfName;
 
-                              let bgClass = 'bg-white border-slate-200 text-slate-700 hover:border-indigo-400';
-                              let statusDot = 'bg-slate-300';
+                              let shelfBg = 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-indigo-400';
+                              let beamColor = 'bg-slate-700';
                               if (itemOnShelf) {
                                 if (itemOnShelf.quantity === 0) {
-                                  bgClass = 'bg-rose-50 border-rose-300 text-rose-900';
-                                  statusDot = 'bg-rose-500';
+                                  shelfBg = 'bg-rose-950/40 border-rose-600/80 text-rose-200';
+                                  beamColor = 'bg-rose-600';
                                 } else if (itemOnShelf.quantity <= itemOnShelf.low_stock_threshold) {
-                                  bgClass = 'bg-amber-50 border-amber-300 text-amber-900';
-                                  statusDot = 'bg-amber-500';
+                                  shelfBg = 'bg-amber-950/40 border-amber-500/80 text-amber-200';
+                                  beamColor = 'bg-amber-500';
                                 } else {
-                                  bgClass = 'bg-emerald-50/60 border-emerald-300 text-emerald-950';
-                                  statusDot = 'bg-emerald-500';
+                                  shelfBg = 'bg-slate-800 border-indigo-500/60 text-white';
+                                  beamColor = 'bg-indigo-600';
                                 }
                               }
 
@@ -656,20 +755,23 @@ export default function App() {
                                 <button
                                   key={shelfName}
                                   onClick={() => setInspectedShelf({ isleCode: isle.code, shelfName })}
-                                  className={`p-2 rounded-xl border text-left transition flex flex-col justify-between h-20 relative group ${bgClass} ${isInspected ? 'ring-2 ring-indigo-600 ring-offset-2' : ''}`}
+                                  className={`w-full p-2.5 rounded-xl border-2 text-left transition flex items-center justify-between relative group shadow-sm ${shelfBg} ${isInspected ? 'ring-2 ring-indigo-400 ring-offset-2 ring-offset-slate-900' : ''}`}
                                 >
-                                  <div className="flex items-center justify-between w-full">
-                                    <span className="font-extrabold text-[11px]">{shelfName}</span>
-                                    <span className={`w-2 h-2 rounded-full ${statusDot}`} />
-                                  </div>
-                                  <div>
+                                  {/* Industrial Steel Beam Indicator */}
+                                  <div className={`absolute left-0 top-0 bottom-0 w-1.5 rounded-l-lg ${beamColor}`} />
+                                  <div className="pl-2 space-y-0.5 flex-1 truncate">
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-black text-xs tracking-wide">{shelfName}</span>
+                                      {itemOnShelf && (
+                                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-black/40 text-indigo-300">
+                                          {itemOnShelf.quantity} {itemOnShelf.unit}
+                                        </span>
+                                      )}
+                                    </div>
                                     {itemOnShelf ? (
-                                      <div className="text-[10px] font-bold truncate text-slate-800">{itemOnShelf.sku}</div>
+                                      <div className="text-[11px] font-bold truncate text-slate-200">{itemOnShelf.sku}</div>
                                     ) : (
-                                      <div className="text-[10px] text-slate-400 italic">Empty</div>
-                                    )}
-                                    {itemOnShelf && (
-                                      <div className="text-[10px] font-extrabold text-indigo-700">{itemOnShelf.quantity} {itemOnShelf.unit}</div>
+                                      <div className="text-[10px] text-slate-500 italic">Empty Racking Bin</div>
                                     )}
                                   </div>
                                 </button>
@@ -686,18 +788,18 @@ export default function App() {
 
             {/* Shelf Inspection Drawer */}
             {inspectedShelf && (
-              <div className="bg-white rounded-2xl border border-indigo-200 p-6 shadow-xl space-y-4">
+              <div className="bg-white rounded-2xl border-2 border-indigo-200 p-6 shadow-2xl space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-extrabold text-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-sm shadow">
                       {inspectedShelf.isleCode}
                     </div>
                     <div>
-                      <h4 className="font-extrabold text-base text-slate-900">Shelf Bin Inspection: {inspectedShelf.shelfName}</h4>
-                      <p className="text-xs text-slate-500">Aisle {inspectedShelf.isleCode} • Racking Zone</p>
+                      <h4 className="font-black text-base text-slate-900">Racking Shelf Bin: {inspectedShelf.shelfName}</h4>
+                      <p className="text-xs text-slate-500">Industrial Bay {inspectedShelf.isleCode} • Multi-tier Beam</p>
                     </div>
                   </div>
-                  <button onClick={() => setInspectedShelf(null)} className="p-2 text-slate-400 hover:text-slate-700 rounded-lg"><X className="w-5 h-5" /></button>
+                  <button onClick={() => setInspectedShelf(null)} className="p-2 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
                 </div>
 
                 {(() => {
@@ -706,13 +808,15 @@ export default function App() {
                     return (
                       <div className="py-8 text-center space-y-3">
                         <Package className="w-10 h-10 text-slate-300 mx-auto" />
-                        <p className="text-sm font-bold text-slate-600">This bin location is currently empty.</p>
-                        <button
-                          onClick={() => setProductModalState({ open: true, product: { isle: inspectedShelf.isleCode, shelf: inspectedShelf.shelfName, quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 10 } })}
-                          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
-                        >
-                          + Assign Product to Shelf
-                        </button>
+                        <p className="text-sm font-bold text-slate-600">This racking bin is currently empty.</p>
+                        {permissions.canEdit && (
+                          <button
+                            onClick={() => setProductModalState({ open: true, product: { isle: inspectedShelf.isleCode, shelf: inspectedShelf.shelfName, quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 10 } })}
+                            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
+                          >
+                            + Assign Product to Racking Bin
+                          </button>
+                        )}
                       </div>
                     );
                   }
@@ -731,42 +835,76 @@ export default function App() {
                       <div className="flex flex-col items-center justify-center bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
                         <div className="text-xs font-bold text-slate-500">Current Stock Quantity</div>
                         <div className="text-3xl font-black text-indigo-700">{productInBin.quantity} <span className="text-sm font-bold text-slate-600">{productInBin.unit}</span></div>
-                        <div className="flex items-center gap-2 pt-2">
-                          <button
-                            onClick={() => {
-                              setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: Math.max(0, p.quantity - 1) } : p));
-                              logActivity('Removed 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
-                            }}
-                            className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold shadow-2xs"
-                          >
-                            -1 Pick
-                          </button>
-                          <button
-                            onClick={() => {
-                              setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: p.quantity + 1 } : p));
-                              logActivity('Added 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
-                            }}
-                            className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold shadow-2xs"
-                          >
-                            +1 Restock
-                          </button>
-                        </div>
+                        
+                        {/* Role-based actions */}
+                        {permissions.canEdit ? (
+                          <div className="flex items-center gap-2 pt-2">
+                            <button
+                              onClick={() => {
+                                setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: Math.max(0, p.quantity - 1) } : p));
+                                logActivity('Removed 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
+                              }}
+                              className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold shadow-2xs"
+                            >
+                              -1 Pick
+                            </button>
+                            <button
+                              onClick={() => {
+                                setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: p.quantity + 1 } : p));
+                                logActivity('Added 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
+                              }}
+                              className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold shadow-2xs"
+                            >
+                              +1 Restock
+                            </button>
+                            <button
+                              onClick={() => {
+                                // Remove product from shelf entirely
+                                setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, isle: '', shelf: '', quantity: 0 } : p));
+                                logActivity('Removed product from racking shelf', productInBin.sku, inspectedShelf.shelfName);
+                                notify(`Removed ${productInBin.sku} from shelf ${inspectedShelf.shelfName}`);
+                                setInspectedShelf(null);
+                              }}
+                              className="px-3 py-1.5 bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-bold"
+                              title="Remove product from this rack bin"
+                            >
+                              Clear Bin 🗑️
+                            </button>
+                          </div>
+                        ) : (
+                          // Warehouse Staff Request No Stock Button
+                          <div className="pt-2">
+                            <button
+                              onClick={() => handleRequestNoStock(productInBin)}
+                              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow transition flex items-center gap-1.5"
+                            >
+                              <span>⚠️ Request Zero Stock</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-col gap-2.5">
+                        {permissions.canEdit && (
+                          <button
+                            onClick={() => setLabelPrintModal({ open: true, product: productInBin })}
+                            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow"
+                          >
+                            <Printer className="w-4 h-4 text-indigo-400" />
+                            <span>Print Barcode Label</span>
+                          </button>
+                        )}
                         <button
-                          onClick={() => setLabelPrintModal({ open: true, product: productInBin })}
-                          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition shadow"
-                        >
-                          <Printer className="w-4 h-4 text-indigo-400" />
-                          <span>Print Barcode Label</span>
-                        </button>
-                        <button
-                          onClick={() => setProductModalState({ open: true, product: productInBin })}
+                          onClick={() => {
+                            if (permissions.canEdit) {
+                              setProductModalState({ open: true, product: productInBin });
+                            } else {
+                              notify(`Location: Aisle ${productInBin.isle} • Shelf ${productInBin.shelf} | Quantity: ${productInBin.quantity} ${productInBin.unit}`, 'info');
+                            }
+                          }}
                           className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition"
                         >
-                          <Edit3 className="w-4 h-4 text-slate-600" />
-                          <span>Edit Product Details</span>
+                          <span>{permissions.canEdit ? 'Edit Product Details' : 'View Item Info'}</span>
                         </button>
                       </div>
                     </div>
@@ -778,7 +916,7 @@ export default function App() {
         )}
 
         {/* ================================================================== */}
-        {/* TAB 2: INVENTORY MANAGEMENT */}
+        {/* TAB 2: INVENTORY & BULK EDIT MANAGEMENT */}
         {/* ================================================================== */}
         {activeTab === 'inventory' && (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden space-y-4">
@@ -808,13 +946,24 @@ export default function App() {
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setProductModalState({ open: true, product: { name: '', sku: '', barcode: Math.floor(100000000000 + Math.random() * 900000000000).toString(), category: 'Drinkware', isle: 'AA', shelf: 'AA-1', quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 15, notes: '' } })}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add New SKU</span>
-                </button>
+                {permissions.canEdit && (
+                  <>
+                    <button
+                      onClick={() => setBulkEditModal(true)}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition shadow"
+                    >
+                      <Sliders className="w-4 h-4 text-indigo-400" />
+                      <span>Bulk Edit Category</span>
+                    </button>
+                    <button
+                      onClick={() => setProductModalState({ open: true, product: { name: '', sku: '', barcode: Math.floor(100000000000 + Math.random() * 900000000000).toString(), category: 'Drinkware', isle: 'AA', shelf: 'AA-1', quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 15, notes: '' } })}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add New SKU</span>
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -844,7 +993,7 @@ export default function App() {
                           <span className="px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-700">{p.category}</span>
                         </td>
                         <td className="p-3.5 font-extrabold text-indigo-700">
-                          {p.isle} · {p.shelf || 'Unassigned'}
+                          {p.isle ? `${p.isle} · ${p.shelf}` : 'Unassigned'}
                         </td>
                         <td className="p-3.5">
                           <div className="flex items-center gap-2">
@@ -857,19 +1006,30 @@ export default function App() {
                         </td>
                         <td className="p-3.5 font-mono text-slate-600">{p.barcode || 'N/A'}</td>
                         <td className="p-3.5 text-right space-x-2">
-                          <button
-                            onClick={() => setLabelPrintModal({ open: true, product: p })}
-                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition"
-                            title="Print Barcode Label"
-                          >
-                            <Printer className="w-3.5 h-3.5 inline" />
-                          </button>
-                          <button
-                            onClick={() => setProductModalState({ open: true, product: p })}
-                            className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg font-bold transition"
-                          >
-                            Edit
-                          </button>
+                          {permissions.canEdit ? (
+                            <>
+                              <button
+                                onClick={() => setLabelPrintModal({ open: true, product: p })}
+                                className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-bold transition"
+                                title="Print Barcode Label"
+                              >
+                                <Printer className="w-3.5 h-3.5 inline" />
+                              </button>
+                              <button
+                                onClick={() => setProductModalState({ open: true, product: p })}
+                                className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg font-bold transition"
+                              >
+                                Edit
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => handleRequestNoStock(p)}
+                              className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold transition text-[11px]"
+                            >
+                              Request Zero Stock
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -881,99 +1041,122 @@ export default function App() {
         )}
 
         {/* ================================================================== */}
-        {/* TAB 3: STOCKTAKE AUDIT */}
+        {/* TAB 3: NOTIFICATIONS & REQUESTS (STAFF TICKETS) */}
         {/* ================================================================== */}
-        {activeTab === 'stocktake' && (
+        {activeTab === 'requests' && (
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-6">
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <div>
-                <h3 className="font-extrabold text-lg text-slate-900">Physical Stocktake &amp; Audit Center</h3>
-                <p className="text-xs text-slate-500">Perform cycle counts, verify bin counts, and reconcile warehouse stock discrepancies.</p>
+                <h3 className="font-extrabold text-lg text-slate-900">Staff Notifications &amp; Zero Stock Requests</h3>
+                <p className="text-xs text-slate-500">Review requests submitted by warehouse staff. Accepting a request instantly zeroes out the stock and clears the rack location.</p>
               </div>
-              <button
-                onClick={() => setStocktakeMode(!stocktakeMode)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition ${stocktakeMode ? 'bg-amber-500 text-amber-950' : 'bg-slate-900 text-white'}`}
-              >
-                {stocktakeMode ? 'Disable Stocktake Mode' : 'Enable Stocktake Mode'}
-              </button>
+              <span className="px-3 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-full text-xs font-extrabold">
+                {requests.length} Total Tickets
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {products.map(p => (
-                <div key={p.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-4">
-                  <div>
-                    <span className="font-extrabold text-sm text-slate-900">{p.name}</span>
-                    <div className="text-xs text-slate-500 font-mono">SKU: {p.sku} | Location: {p.isle}·{p.shelf}</div>
+            <div className="space-y-3">
+              {requests.length === 0 ? (
+                <div className="py-12 text-center text-slate-400 text-xs font-semibold">No pending notifications or requests.</div>
+              ) : (
+                requests.map(req => (
+                  <div key={req.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${req.status === 'PENDING' ? 'bg-amber-100 text-amber-800' : req.status === 'ACCEPTED' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>
+                          {req.status}
+                        </span>
+                        <span className="font-extrabold text-sm text-slate-900">{req.productName}</span>
+                      </div>
+                      <div className="text-xs text-slate-500 font-mono">
+                        SKU: {req.sku} | Shelf: {req.shelf} | Requested by: <strong>{req.requestedBy}</strong> at {req.date}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {req.status === 'PENDING' && permissions.canEdit ? (
+                        <>
+                          <button
+                            onClick={() => handleAcceptRequest(req.id)}
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow"
+                          >
+                            Accept &amp; Zero Stock ✔️
+                          </button>
+                          <button
+                            onClick={() => handleRejectRequest(req.id)}
+                            className="px-4 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl text-xs font-bold transition"
+                          >
+                            Reject ✕
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs font-bold text-slate-500">{req.status}</span>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-black text-indigo-700 text-sm">{p.quantity} {p.unit}</span>
-                    <button
-                      onClick={() => {
-                        const newQty = Number(prompt(`Enter physical count for ${p.sku}:`, p.quantity));
-                        if (!isNaN(newQty)) {
-                          setProducts(prev => prev.map(item => item.id === p.id ? { ...item, quantity: newQty } : item));
-                          logActivity(`Stocktake Audit count adjusted to ${newQty}`, p.sku, p.shelf);
-                          notify(`Updated ${p.sku} count to ${newQty}`);
-                        }
-                      }}
-                      className="px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700"
-                    >
-                      Audit Count
-                    </button>
-                  </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         )}
 
         {/* ================================================================== */}
-        {/* TAB 4: ANALYTICS & ACTIVITY LOGS */}
+        {/* TAB 4: SETTINGS & SETUP (RACKS, USERS, CUSTOMIZATION) */}
         {/* ================================================================== */}
-        {activeTab === 'analytics' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {activeTab === 'settings' && (
+          <div className="space-y-6">
+            {/* Add Aisles / Racks */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-base text-slate-900">Inventory Stock Status Breakdown</h3>
-              <div className="space-y-3">
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Settings className="w-5 h-5 text-indigo-600" />
+                <span>Configure Warehouse Racks &amp; Aisles</span>
+              </h3>
+              <p className="text-xs text-slate-500">Add new rows and racking bays to expand your interactive warehouse floor plan.</p>
+              
+              <form onSubmit={handleAddIsle} className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
                 <div>
-                  <div className="flex justify-between text-xs font-bold mb-1">
-                    <span>Healthy Stock</span>
-                    <span className="text-emerald-600">{warehouseStats.healthyStock} SKUs</span>
-                  </div>
-                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${(warehouseStats.healthyStock / warehouseStats.totalProducts) * 100}%` }} />
-                  </div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Aisle / Rack Code (e.g. D)</label>
+                  <input
+                    type="text"
+                    value={newIsleCode}
+                    onChange={(e) => setNewIsleCode(e.target.value)}
+                    placeholder="e.g. D"
+                    required
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
+                  />
                 </div>
                 <div>
-                  <div className="flex justify-between text-xs font-bold mb-1">
-                    <span>Low Stock Warnings</span>
-                    <span className="text-amber-600">{warehouseStats.lowStock} SKUs</span>
-                  </div>
-                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-amber-500 rounded-full" style={{ width: `${(warehouseStats.lowStock / warehouseStats.totalProducts) * 100}%` }} />
-                  </div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1">Display Name (e.g. Row D)</label>
+                  <input
+                    type="text"
+                    value={newIsleName}
+                    onChange={(e) => setNewIsleName(e.target.value)}
+                    placeholder="e.g. Row D"
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
+                  />
                 </div>
-                <div>
-                  <div className="flex justify-between text-xs font-bold mb-1">
-                    <span>Out of Stock</span>
-                    <span className="text-rose-600">{warehouseStats.outOfStock} SKUs</span>
-                  </div>
-                  <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-rose-500 rounded-full" style={{ width: `${(warehouseStats.outOfStock / warehouseStats.totalProducts) * 100}%` }} />
-                  </div>
+                <div className="flex items-end">
+                  <button type="submit" className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow transition">
+                    + Create Racking Bay (8 Shelves)
+                  </button>
                 </div>
-              </div>
+              </form>
             </div>
 
+            {/* Users & Permissions Management */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-base text-slate-900">Activity Audit Stream</h3>
-              <div className="space-y-2.5 max-h-[300px] overflow-y-auto">
-                {activities.map((act) => (
-                  <div key={act.id} className="text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200 flex items-center justify-between">
-                    <div>
-                      <span className="font-extrabold text-slate-800">{act.userName}</span>: {act.action} <span className="font-mono text-indigo-600 font-bold">[{act.sku}]</span>
+              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                <Shield className="w-5 h-5 text-indigo-600" />
+                <span>User Roles &amp; Permissions</span>
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                {users.map(u => (
+                  <div key={u.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-sm text-slate-900">{u.name}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800">{u.role}</span>
                     </div>
-                    <span className="text-[10px] text-slate-400">{act.timestamp}</span>
+                    <p className="text-xs text-slate-500">{u.title}</p>
                   </div>
                 ))}
               </div>
@@ -982,6 +1165,155 @@ export default function App() {
         )}
 
       </main>
+
+      {/* ================================================================== */}
+      {/* MODAL: EDIT / CREATE PRODUCT */}
+      {/* ================================================================== */}
+      {productModalState.open && productModalState.product && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900">
+                {productModalState.product.id ? 'Edit Product Details' : 'Assign Product to Shelf'}
+              </h3>
+              <button onClick={() => setProductModalState({ open: false, product: null })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Product Name</label>
+                <input
+                  type="text"
+                  value={productModalState.product.name || ''}
+                  onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, name: e.target.value } })}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">SKU Code</label>
+                  <input
+                    type="text"
+                    value={productModalState.product.sku || ''}
+                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, sku: e.target.value } })}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Category</label>
+                  <input
+                    type="text"
+                    value={productModalState.product.category || ''}
+                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, category: e.target.value } })}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Aisle</label>
+                  <input
+                    type="text"
+                    value={productModalState.product.isle || ''}
+                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, isle: e.target.value } })}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Shelf / Bin</label>
+                  <input
+                    type="text"
+                    value={productModalState.product.shelf || ''}
+                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, shelf: e.target.value } })}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Quantity</label>
+                  <input
+                    type="number"
+                    value={productModalState.product.quantity ?? 0}
+                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, quantity: Number(e.target.value) } })}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">Low Stock Threshold</label>
+                  <input
+                    type="number"
+                    value={productModalState.product.low_stock_threshold ?? 15}
+                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, low_stock_threshold: Number(e.target.value) } })}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+              <button onClick={() => setProductModalState({ open: false, product: null })} className="px-4 py-2 bg-slate-100 rounded-xl text-xs font-bold">Cancel</button>
+              <button
+                onClick={() => {
+                  const p = productModalState.product;
+                  if (!p.id) {
+                    const newP = { ...p, id: `p-${Date.now()}` };
+                    setProducts(prev => [newP, ...prev]);
+                    logActivity('Created new product', newP.sku, newP.shelf);
+                    notify(`Created ${newP.name}`);
+                  } else {
+                    setProducts(prev => prev.map(item => item.id === p.id ? p : item));
+                    logActivity('Updated product details', p.sku, p.shelf);
+                    notify(`Updated ${p.name}`);
+                  }
+                  setProductModalState({ open: false, product: null });
+                }}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow"
+              >
+                Save Product 💾
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================== */}
+      {/* MODAL: BULK EDIT CATEGORY */}
+      {/* ================================================================== */}
+      {bulkEditModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900">Bulk Edit Categories</h3>
+              <button onClick={() => setBulkEditModal(false)} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <p className="text-xs text-slate-500">Apply a new category to all currently filtered or selected inventory items.</p>
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">New Category Name</label>
+              <input
+                type="text"
+                value={bulkCategory}
+                onChange={(e) => setBulkCategory(e.target.value)}
+                className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button onClick={() => setBulkEditModal(false)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs font-bold">Cancel</button>
+              <button
+                onClick={() => {
+                  setProducts(prev => prev.map(p => ({ ...p, category: bulkCategory })));
+                  logActivity(`Bulk updated category to ${bulkCategory}`, 'ALL', 'BULK');
+                  notify(`Bulk updated all products to category: ${bulkCategory}`);
+                  setBulkEditModal(false);
+                }}
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow"
+              >
+                Apply Bulk Edit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================================================================== */}
       {/* MODAL: PRINT BARCODE LABEL */}
