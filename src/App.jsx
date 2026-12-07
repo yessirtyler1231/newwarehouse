@@ -1,1081 +1,2898 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Layers,
+  Warehouse,
   Search,
-  User,
-  Bell,
-  MapPin,
-  X,
+  Map as MapIcon,
   Package,
-  Plus,
-  Download,
-  Upload,
-  Edit3,
-  Trash2,
-  Printer,
-  CheckCircle,
   AlertTriangle,
+  LogOut,
+  Plus,
+  Trash2,
+  Edit3,
+  Upload,
+  Download,
+  Check,
+  X,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Layers,
+  Grid,
+  Lock,
+  Unlock,
+  Move,
+  Copy,
+  Eye,
+  ShieldCheck,
+  User,
+  CheckCircle2,
+  XCircle,
   Sliders,
-  Settings,
-  Shield,
-  RefreshCw
+  RotateCcw,
+  FileSpreadsheet,
+  MapPin,
+  Box,
+  ArrowRight,
+  Info,
+  Menu,
+  ChevronRight,
+  Navigation,
+  Sparkles,
+  Image as ImageIcon
 } from 'lucide-react';
 
 // ============================================================================
-// BARCODE SVG GENERATOR
+// INITIAL SEED DATA & DEFAULT FLOORPLAN BLUEPRINT
 // ============================================================================
-function BarcodeSvg({ value, width = 220, height = 70 }) {
-  const bars = useMemo(() => {
-    let hash = 0;
-    const str = String(value || 'RACKFLOW');
-    for (let i = 0; i < str.length; i++) {
-      hash = (hash << 5) - hash + str.charCodeAt(i);
-      hash |= 0;
-    }
-    const pattern = [];
-    let currentX = 10;
-    for (let i = 0; i < 28; i++) {
-      const w = (Math.abs(hash + i * 17) % 3) + 1;
-      const space = (Math.abs(hash + i * 31) % 3) + 1;
-      pattern.push({ x: currentX, width: w });
-      currentX += w + space;
-    }
-    return pattern;
-  }, [value]);
 
-  return (
-    <div className="flex flex-col items-center bg-white p-2 rounded border border-sky-200 select-none">
-      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-hidden">
-        <rect width={width} height={height} fill="#ffffff" />
-        {bars.map((bar, idx) => (
-          <rect key={idx} x={bar.x * 2.2} y="8" width={bar.width * 2} height={height - 24} fill="#0369a1" />
-        ))}
-        <text x={width / 2} y={height - 6} fontSize="11" fontFamily="monospace" fontWeight="bold" textAnchor="middle" fill="#0369a1">
-          {value}
-        </text>
-      </svg>
-    </div>
-  );
-}
-
-// ============================================================================
-// INITIAL DATA & STRUCTURES
-// ============================================================================
-const buildShelves = (code, count = 8) =>
-  Array.from({ length: count }, (_, idx) => `${code}-${idx + 1}`);
-
-const INITIAL_ISLES = [
-  { id: 'is-aa', zone: 'Group A', code: 'AA', name: 'Row AA', shelves: buildShelves('AA', 8) },
-  { id: 'is-ab', zone: 'Group A', code: 'AB', name: 'Row AB', shelves: buildShelves('AB', 8) },
-  { id: 'is-ac', zone: 'Group A', code: 'AC', name: 'Row AC', shelves: buildShelves('AC', 8) },
-  { id: 'is-ad', zone: 'Group A', code: 'AD', name: 'Row AD', shelves: buildShelves('AD', 8) }
+const INITIAL_FLOOR_ELEMENTS = [
+  // Floor Zones
+  {
+    id: 'zone-receiving',
+    type: 'zone',
+    name: 'RECEIVING DOCK A',
+    x: 40,
+    y: 40,
+    width: 240,
+    height: 110,
+    color: '#e0f2fe',
+    borderColor: '#0284c7',
+    shelvesCount: 0,
+  },
+  {
+    id: 'zone-packing',
+    type: 'zone',
+    name: 'PACKING & DISPATCH',
+    x: 780,
+    y: 40,
+    width: 260,
+    height: 110,
+    color: '#fef3c7',
+    borderColor: '#d97706',
+    shelvesCount: 0,
+  },
+  // Aisles (Visual guides / floor lanes)
+  {
+    id: 'aisle-01',
+    type: 'aisle',
+    name: 'AISLE 01',
+    x: 110,
+    y: 190,
+    width: 55,
+    height: 440,
+    color: '#f1f5f9',
+    borderColor: '#94a3b8',
+    shelvesCount: 0,
+  },
+  {
+    id: 'aisle-02',
+    type: 'aisle',
+    name: 'AISLE 02',
+    x: 340,
+    y: 190,
+    width: 55,
+    height: 440,
+    color: '#f1f5f9',
+    borderColor: '#94a3b8',
+    shelvesCount: 0,
+  },
+  {
+    id: 'aisle-03',
+    type: 'aisle',
+    name: 'AISLE 03',
+    x: 570,
+    y: 190,
+    width: 55,
+    height: 440,
+    color: '#f1f5f9',
+    borderColor: '#94a3b8',
+    shelvesCount: 0,
+  },
+  {
+    id: 'aisle-04',
+    type: 'aisle',
+    name: 'AISLE 04',
+    x: 800,
+    y: 190,
+    width: 55,
+    height: 440,
+    color: '#f1f5f9',
+    borderColor: '#94a3b8',
+    shelvesCount: 0,
+  },
+  // Racks along Aisle 01
+  {
+    id: 'rack-a1',
+    type: 'rack',
+    name: 'RACK A-01',
+    x: 40,
+    y: 200,
+    width: 56,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-a2',
+    type: 'rack',
+    name: 'RACK A-02',
+    x: 40,
+    y: 350,
+    width: 56,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-a3',
+    type: 'rack',
+    name: 'RACK A-03',
+    x: 40,
+    y: 500,
+    width: 56,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 3,
+  },
+  // Racks between Aisle 01 & 02
+  {
+    id: 'rack-b1',
+    type: 'rack',
+    name: 'RACK B-01',
+    x: 180,
+    y: 200,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-b2',
+    type: 'rack',
+    name: 'RACK B-02',
+    x: 180,
+    y: 350,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-b3',
+    type: 'rack',
+    name: 'RACK B-03',
+    x: 180,
+    y: 500,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-b4',
+    type: 'rack',
+    name: 'RACK B-04',
+    x: 260,
+    y: 200,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-b5',
+    type: 'rack',
+    name: 'RACK B-05',
+    x: 260,
+    y: 350,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-b6',
+    type: 'rack',
+    name: 'RACK B-06',
+    x: 260,
+    y: 500,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  // Racks between Aisle 02 & 03
+  {
+    id: 'rack-c1',
+    type: 'rack',
+    name: 'RACK C-01',
+    x: 410,
+    y: 200,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-c2',
+    type: 'rack',
+    name: 'RACK C-02',
+    x: 410,
+    y: 350,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-c3',
+    type: 'rack',
+    name: 'RACK C-03',
+    x: 490,
+    y: 200,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-c4',
+    type: 'rack',
+    name: 'RACK C-04',
+    x: 490,
+    y: 350,
+    width: 65,
+    height: 130,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  // Racks along Aisle 03 & 04
+  {
+    id: 'rack-d1',
+    type: 'rack',
+    name: 'RACK D-01',
+    x: 645,
+    y: 200,
+    width: 65,
+    height: 200,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 5,
+  },
+  {
+    id: 'rack-d2',
+    type: 'rack',
+    name: 'RACK D-02',
+    x: 645,
+    y: 420,
+    width: 65,
+    height: 200,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 5,
+  },
+  {
+    id: 'rack-e1',
+    type: 'rack',
+    name: 'RACK E-01',
+    x: 875,
+    y: 200,
+    width: 65,
+    height: 200,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
+  {
+    id: 'rack-e2',
+    type: 'rack',
+    name: 'RACK E-02',
+    x: 875,
+    y: 420,
+    width: 65,
+    height: 200,
+    color: '#1e293b',
+    borderColor: '#334155',
+    shelvesCount: 4,
+  },
 ];
 
-const INITIAL_PRODUCTS = [
+const INITIAL_INVENTORY = [
   {
-    id: 'p-1',
-    name: '11oz Orca White Sublimation Mug (Case of 36)',
-    sku: 'MUG-11W-ORCA',
-    barcode: '885012345601',
+    id: 'prod-1',
+    sku: 'SUB-1001',
+    name: 'Sublimation Ceramic Mug 11oz (Box of 36)',
     category: 'Drinkware',
-    isle: 'AA',
-    shelf: 'AA-1',
-    quantity: 120,
-    maxCapacity: 150,
-    unit: 'boxes',
-    low_stock_threshold: 20,
-    notes: 'AAA grade Orca coating'
+    barcode: '89012341001',
+    quantity: 145,
+    minStock: 30,
+    rackId: 'rack-a1',
+    shelfLevel: 1,
+    binCode: 'A01-S1-B1',
   },
   {
-    id: 'p-2',
-    name: 'Sublimation Baby Bodysuit White (6-12 Months)',
-    sku: 'TEX-BBY-612',
-    barcode: '885012345602',
-    category: 'Textiles',
-    isle: 'AB',
-    shelf: 'AB-4',
-    quantity: 35,
-    maxCapacity: 100,
-    unit: 'pcs',
-    low_stock_threshold: 15,
-    notes: 'Soft touch cotton blend'
-  },
-  {
-    id: 'p-3',
-    name: 'iPhone 16 Pro 2D Sublimation Case (Black TPU)',
-    sku: 'PHN-IP16P',
-    barcode: '885012345603',
-    category: 'Phone Cases',
-    isle: 'AC',
-    shelf: 'AC-2',
-    quantity: 48,
-    maxCapacity: 80,
-    unit: 'pcs',
-    low_stock_threshold: 15,
-    notes: 'Includes gloss white aluminium insert'
-  },
-  {
-    id: 'p-4',
-    name: 'Cold Peel DTF PET Film Roll 60cm x 100m',
-    sku: 'DTF-FLM-60',
-    barcode: '885012345604',
-    category: 'DTF Supplies',
-    isle: 'AD',
-    shelf: 'AD-1',
-    quantity: 16,
-    maxCapacity: 30,
-    unit: 'rolls',
-    low_stock_threshold: 5,
-    notes: 'Double-sided matte anti-slip'
-  },
-  {
-    id: 'p-5',
-    name: '20oz Skinny Straight Stainless Tumbler + Straw',
-    sku: 'TUM-20S-WHT',
-    barcode: '885012345609',
+    id: 'prod-2',
+    sku: 'SUB-1002',
+    name: '20oz Skinny Straight Tumbler Matte White',
     category: 'Drinkware',
-    isle: 'AB',
-    shelf: 'AB-1',
+    barcode: '89012341002',
+    quantity: 18,
+    minStock: 25,
+    rackId: 'rack-a1',
+    shelfLevel: 2,
+    binCode: 'A01-S2-B1',
+  },
+  {
+    id: 'prod-3',
+    sku: 'INK-CMYK-400',
+    name: 'SubliPro High-Density Ink Set (4x100ml)',
+    category: 'Consumables',
+    barcode: '89012342001',
+    quantity: 64,
+    minStock: 15,
+    rackId: 'rack-b4',
+    shelfLevel: 2,
+    binCode: 'B04-S2-B3',
+  },
+  {
+    id: 'prod-4',
+    sku: 'PPR-A4-120G',
+    name: 'Fast-Dry Sublimation Transfer Paper A4 (100 Sheets)',
+    category: 'Paper & Media',
+    barcode: '89012343001',
+    quantity: 220,
+    minStock: 50,
+    rackId: 'rack-b1',
+    shelfLevel: 1,
+    binCode: 'B01-S1-B1',
+  },
+  {
+    id: 'prod-5',
+    sku: 'PPR-A3-120G',
+    name: 'Fast-Dry Sublimation Transfer Paper A3 (100 Sheets)',
+    category: 'Paper & Media',
+    barcode: '89012343002',
+    quantity: 0,
+    minStock: 30,
+    rackId: 'rack-b1',
+    shelfLevel: 2,
+    binCode: 'B01-S2-B1',
+  },
+  {
+    id: 'prod-6',
+    sku: 'APP-TEE-L-WHT',
+    name: '100% Polyester Performance Tee - Large White',
+    category: 'Apparel',
+    barcode: '89012344001',
+    quantity: 310,
+    minStock: 60,
+    rackId: 'rack-c1',
+    shelfLevel: 3,
+    binCode: 'C01-S3-B2',
+  },
+  {
+    id: 'prod-7',
+    sku: 'APP-HOOD-XL-GRY',
+    name: 'Subli-Soft Fleece Hoodie - XL Heather Grey',
+    category: 'Apparel',
+    barcode: '89012344002',
     quantity: 12,
-    maxCapacity: 60,
-    unit: 'pcs',
-    low_stock_threshold: 18,
-    notes: 'Low stock warning'
-  }
+    minStock: 20,
+    rackId: 'rack-c2',
+    shelfLevel: 1,
+    binCode: 'C02-S1-B1',
+  },
+  {
+    id: 'prod-8',
+    sku: 'TAPE-HEAT-10MM',
+    name: 'Thermal Heat-Resistant Polyimide Tape 10mm x 33m',
+    category: 'Accessories',
+    barcode: '89012345001',
+    quantity: 88,
+    minStock: 25,
+    rackId: 'rack-b4',
+    shelfLevel: 3,
+    binCode: 'B04-S3-B1',
+  },
+  {
+    id: 'prod-9',
+    sku: 'SLATE-SQ-15',
+    name: 'Natural Rock Photo Slate Square 15x15cm',
+    category: 'Blanks',
+    barcode: '89012346001',
+    quantity: 42,
+    minStock: 15,
+    rackId: 'rack-d1',
+    shelfLevel: 2,
+    binCode: 'D01-S2-B4',
+  },
+  {
+    id: 'prod-10',
+    sku: 'KEY-MDF-RND',
+    name: 'Double-Sided MDF Round Keyring Blanks (50 Pack)',
+    category: 'Blanks',
+    barcode: '89012346002',
+    quantity: 5,
+    minStock: 15,
+    rackId: 'rack-e1',
+    shelfLevel: 1,
+    binCode: 'E01-S1-B2',
+  },
 ];
 
-const INITIAL_USERS = [
-  { id: 'u-admin', name: 'Sarah Jenkins', role: 'Admin', title: 'Warehouse Operations Manager' },
-  { id: 'u-sup', name: 'Marcus Vance', role: 'Supervisor', title: 'Shift Supervisor' },
-  { id: 'u-staff-1', name: 'Liam Carter', role: 'Warehouse Staff', title: 'Picking & Packing Associate' }
+const INITIAL_REQUESTS = [
+  {
+    id: 'req-101',
+    productId: 'prod-10',
+    sku: 'KEY-MDF-RND',
+    productName: 'Double-Sided MDF Round Keyring Blanks (50 Pack)',
+    rackId: 'rack-e1',
+    rackName: 'RACK E-01',
+    shelfLevel: 1,
+    currentQty: 5,
+    requestedBy: 'Floor Staff (staff)',
+    note: 'Checked bin E01-S1-B2 during morning pick — completely empty.',
+    timestamp: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+    status: 'pending',
+  },
 ];
 
 const STORAGE_KEYS = {
-  ISLES: 'rackflow_wms_isles_v8',
-  PRODUCTS: 'rackflow_wms_products_v8',
-  USERS: 'rackflow_wms_users_v8',
-  ACTIVE_USER: 'rackflow_wms_active_user_v8',
-  REQUESTS: 'rackflow_wms_requests_v8',
-  ACTIVITIES: 'rackflow_wms_activities_v8'
+  ELEMENTS: 'wms_v1_elements',
+  INVENTORY: 'wms_v1_inventory',
+  REQUESTS: 'wms_v1_requests',
+  BG_IMAGE: 'wms_v1_bg_image',
+  BG_CONFIG: 'wms_v1_bg_config',
 };
 
+const CANVAS_WIDTH = 1100;
+const CANVAS_HEIGHT = 720;
+const GRID_SIZE = 10;
+
+// ============================================================================
+// UTILITY FUNCTIONS
+// ============================================================================
+
+const snapToGrid = (val, grid = GRID_SIZE) => Math.round(val / grid) * grid;
+
+const getStockStatus = (qty, minStock = 20) => {
+  if (qty <= 0) return { label: 'Empty', color: 'red', badge: 'bg-red-100 text-red-700 border-red-200' };
+  if (qty <= minStock) return { label: 'Low Stock', color: 'amber', badge: 'bg-amber-100 text-amber-800 border-amber-200' };
+  return { label: 'In Stock', color: 'emerald', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200' };
+};
+
+// Simple CSV Parser supporting quoted fields
+const parseCSV = (text) => {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const splitLine = (line) => {
+    const result = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        inQuotes = !inQuotes;
+      } else if (char === ',' && !inQuotes) {
+        result.push(current.trim());
+        current = '';
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  };
+
+  const headers = splitLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  return lines.slice(1).map((line) => {
+    const values = splitLine(line);
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = values[idx] !== undefined ? values[idx] : '';
+    });
+    return obj;
+  });
+};
+
+// ============================================================================
+// MAIN APPLICATION COMPONENT
+// ============================================================================
+
 export default function App() {
-  const [users, setUsers] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.USERS);
-    return saved ? JSON.parse(saved) : INITIAL_USERS;
+  // Auth State
+  const [user, setUser] = useState(null); // { username: 'warehouse' | 'staff', role: 'admin' | 'user' }
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  // Core Warehouse Data State (Persisted to localStorage)
+  const [elements, setElements] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.ELEMENTS);
+      return saved ? JSON.parse(saved) : INITIAL_FLOOR_ELEMENTS;
+    } catch {
+      return INITIAL_FLOOR_ELEMENTS;
+    }
   });
 
-  const [activeUserId, setActiveUserId] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.ACTIVE_USER);
-    return saved || 'u-admin';
-  });
-
-  const currentUser = useMemo(
-    () => users.find((u) => u.id === activeUserId) || users[0],
-    [users, activeUserId]
-  );
-
-  const permissions = useMemo(() => {
-    const role = currentUser.role;
-    return {
-      isAdmin: role === 'Admin',
-      isSupervisor: role === 'Admin' || role === 'Supervisor',
-      canEdit: role === 'Admin' || role === 'Supervisor',
-      isStaff: role === 'Warehouse Staff'
-    };
-  }, [currentUser]);
-
-  const [isles, setIsles] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.ISLES);
-    return saved ? JSON.parse(saved) : INITIAL_ISLES;
-  });
-
-  const [products, setProducts] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
-    return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+  const [inventory, setInventory] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.INVENTORY);
+      return saved ? JSON.parse(saved) : INITIAL_INVENTORY;
+    } catch {
+      return INITIAL_INVENTORY;
+    }
   });
 
   const [requests, setRequests] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.REQUESTS);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.REQUESTS);
+      return saved ? JSON.parse(saved) : INITIAL_REQUESTS;
+    } catch {
+      return INITIAL_REQUESTS;
+    }
   });
 
-  const [activities, setActivities] = useState([
-    { id: 'act-1', timestamp: '2026-06-06 09:12', userName: 'System', action: 'Live Auto-Sync Initialized', sku: 'SYSTEM', shelf: 'ALL' }
-  ]);
+  // Reference Floorplan Overlay State
+  const [bgImage, setBgImage] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.BG_IMAGE) || null;
+    } catch {
+      return null;
+    }
+  });
 
-  // Navigation & UI States
-  const [activeTab, setActiveTab] = useState('map'); // map, inventory, requests, settings
-  const [selectedZone, setSelectedZone] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [mapZoom, setMapZoom] = useState(1);
-  const [autoRefreshActive, setAutoRefreshActive] = useState(true);
-  
-  // Modals & Interactive States
-  const [inspectedShelf, setInspectedShelf] = useState(null);
-  const [productModalState, setProductModalState] = useState({ open: false, product: null });
-  const [editRackModal, setEditRackModal] = useState({ open: false, isle: null });
-  const [labelPrintModal, setLabelPrintModal] = useState({ open: false, product: null });
-  const [csvImportModal, setCsvImportModal] = useState(false);
-  const [csvText, setCsvText] = useState('');
-  const [newIsleCode, setNewIsleCode] = useState('');
-  const [newIsleName, setNewIsleName] = useState('');
-  const [newIsleCount, setNewIsleCount] = useState(8);
+  const [bgConfig, setBgConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.BG_CONFIG);
+      return saved
+        ? JSON.parse(saved)
+        : { opacity: 0.55, scale: 1, offsetX: 0, offsetY: 0, locked: true, visible: true };
+    } catch {
+      return { opacity: 0.55, scale: 1, offsetX: 0, offsetY: 0, locked: true, visible: true };
+    }
+  });
+
+  // Navigation & UI State
+  const [activeTab, setActiveTab] = useState('map'); // 'map' | 'inventory' | 'requests' | 'import'
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Persistence
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.ISLES, JSON.stringify(isles)); }, [isles]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products)); }, [products]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests)); }, [requests]);
-  useEffect(() => { localStorage.setItem(STORAGE_KEYS.ACTIVE_USER, activeUserId); }, [activeUserId]);
+  // Map & Editor State
+  const [editMode, setEditMode] = useState(false);
+  const [selectedElementId, setSelectedElementId] = useState(null);
+  const [highlightedRackId, setHighlightedRackId] = useState(null);
+  const [highlightedProductId, setHighlightedProductId] = useState(null);
+  const [mapZoom, setMapZoom] = useState(0.95);
+  const [mapPan, setMapPan] = useState({ x: 20, y: 20 });
+  const [isPanning, setIsPanning] = useState(false);
+  const [panStart, setPanStart] = useState({ x: 0, y: 0 });
+  const [showGrid, setShowGrid] = useState(true);
+  const [showFloorplanPanel, setShowFloorplanPanel] = useState(false);
 
-  // Live Auto-Refresh Polling Simulation
+  // Dragging / Resizing Map Elements
+  const [dragState, setDragState] = useState(null); // { id, mode: 'move' | 'resize', startX, startY, origX, origY, origW, origH }
+
+  // Search & Filter State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+
+  // Modals State
+  const [productModal, setProductModal] = useState({ open: false, mode: 'add', product: null, presetRackId: '', presetShelf: 1 });
+  const [depletionModal, setDepletionModal] = useState({ open: false, product: null, note: '' });
+
+  // Refs
+  const mapContainerRef = useRef(null);
+  const bgFileInputRef = useRef(null);
+  const csvFileInputRef = useRef(null);
+
+  // ============================================================================
+  // PERSISTENCE EFFECTS
+  // ============================================================================
+
   useEffect(() => {
-    if (!autoRefreshActive) return;
-    const interval = setInterval(() => {
-      setActivities(prev => [
-        {
-          id: `act-${Date.now()}`,
-          timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-          userName: 'Auto-Sync Poll',
-          action: 'Refreshed inventory telemetry & stock levels',
-          sku: 'SYSTEM',
-          shelf: 'ONLINE'
-        },
-        ...prev.slice(0, 15)
-      ]);
-    }, 15000);
-    return () => clearInterval(interval);
-  }, [autoRefreshActive]);
-
-  const notify = (msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3800);
-  };
-
-  const logActivity = (action, sku, shelf) => {
-    const newAct = {
-      id: `act-${Date.now()}`,
-      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      userName: currentUser.name,
-      action,
-      sku,
-      shelf
-    };
-    setActivities((prev) => [newAct, ...prev]);
-  };
-
-  // Warehouse KPIs
-  const warehouseStats = useMemo(() => {
-    let totalUnits = 0;
-    let healthy = 0;
-    let low = 0;
-    let out = 0;
-    let totalShelves = 0;
-    let filledShelvesSet = new Set();
-    let totalCapacitySum = 0;
-    let currentCapacitySum = 0;
-
-    isles.forEach(i => totalShelves += i.shelves.length);
-
-    products.forEach(p => {
-      totalUnits += p.quantity;
-      if (p.shelf) filledShelvesSet.add(p.shelf.toUpperCase());
-      if (p.quantity === 0) out++;
-      else if (p.quantity <= p.low_stock_threshold) low++;
-      else healthy++;
-
-      const cap = p.maxCapacity || 100;
-      totalCapacitySum += cap;
-      currentCapacitySum += Math.min(p.quantity, cap);
-    });
-
-    const emptyShelves = Math.max(0, totalShelves - filledShelvesSet.size);
-    const capacityPct = totalCapacitySum > 0 ? Math.round((currentCapacitySum / totalCapacitySum) * 100) : 0;
-
-    return {
-      totalProducts: products.length,
-      totalUnits,
-      emptyShelves,
-      lowStock: low,
-      outOfStock: out,
-      healthyStock: healthy,
-      capacityPct,
-      pendingRequests: requests.filter(r => r.status === 'PENDING').length
-    };
-  }, [products, isles, requests]);
-
-  // Filtered Products
-  const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchSearch =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q) ||
-        p.barcode.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        (p.shelf && p.shelf.toLowerCase().includes(q)) ||
-        (p.isle && p.isle.toLowerCase().includes(q));
-
-      if (!matchSearch) return false;
-      if (statusFilter === 'HEALTHY') return p.quantity > p.low_stock_threshold;
-      if (statusFilter === 'LOW') return p.quantity > 0 && p.quantity <= p.low_stock_threshold;
-      if (statusFilter === 'OUT') return p.quantity === 0;
-      return true;
-    });
-  }, [products, searchQuery, statusFilter]);
-
-  // Handle Request No Stock (Staff Action)
-  const handleRequestNoStock = (product) => {
-    if (requests.some(r => r.productId === product.id && r.status === 'PENDING')) {
-      notify('A zero stock request is already pending for this item.', 'info');
-      return;
+    try {
+      localStorage.setItem(STORAGE_KEYS.ELEMENTS, JSON.stringify(elements));
+    } catch (e) {
+      console.error('Failed saving elements', e);
     }
-    const newReq = {
-      id: `req-${Date.now()}`,
-      productId: product.id,
-      productName: product.name,
-      sku: product.sku,
-      shelf: product.shelf || 'Unassigned',
-      requestedBy: `${currentUser.name} (${currentUser.role})`,
-      status: 'PENDING',
-      date: new Date().toISOString().replace('T', ' ').substring(0, 16)
-    };
-    setRequests(prev => [newReq, ...prev]);
-    logActivity(`Requested No Stock for ${product.sku}`, product.sku, product.shelf);
-    notify(`Zero stock request sent to Admin successfully!`);
-  };
+  }, [elements]);
 
-  // Handle Accept Request (Admin/Supervisor)
-  const handleAcceptRequest = (reqId) => {
-    const req = requests.find(r => r.id === reqId);
-    if (!req) return;
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.INVENTORY, JSON.stringify(inventory));
+    } catch (e) {
+      console.error('Failed saving inventory', e);
+    }
+  }, [inventory]);
 
-    setProducts(prev => prev.map(p => {
-      if (p.id === req.productId) {
-        return { ...p, quantity: 0, isle: '', shelf: '' };
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.REQUESTS, JSON.stringify(requests));
+    } catch (e) {
+      console.error('Failed saving requests', e);
+    }
+  }, [requests]);
+
+  useEffect(() => {
+    try {
+      if (bgImage) {
+        localStorage.setItem(STORAGE_KEYS.BG_IMAGE, bgImage);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.BG_IMAGE);
       }
-      return p;
-    }));
+    } catch (e) {
+      showToast('Image too large for browser storage; active for this session only.', 'amber');
+    }
+  }, [bgImage]);
 
-    setRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: 'ACCEPTED' } : r));
-    logActivity(`Accepted Zero Stock Request for ${req.sku}`, req.sku, 'Cleared');
-    notify(`Request accepted: ${req.sku} stock set to 0 and shelf cleared.`);
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.BG_CONFIG, JSON.stringify(bgConfig));
+    } catch (e) {
+      console.error('Failed saving bg config', e);
+    }
+  }, [bgConfig]);
+
+  // ============================================================================
+  // HELPERS & DERIVED DATA
+  // ============================================================================
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type, id: Date.now() });
+    setTimeout(() => {
+      setToast((prev) => (prev && Date.now() - prev.id >= 3400 ? null : prev));
+    }, 3500);
   };
 
-  // Handle Reject Request (Admin/Supervisor)
-  const handleRejectRequest = (reqId) => {
-    setRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: 'REJECTED' } : r));
-    notify('Request rejected.');
-  };
+  const isAdmin = user?.role === 'admin';
 
-  // Handle Add Isle / Rack
-  const handleAddIsle = (e) => {
+  const pendingRequestsCount = useMemo(
+    () => requests.filter((r) => r.status === 'pending').length,
+    [requests]
+  );
+
+  const racks = useMemo(
+    () => elements.filter((el) => el.type === 'rack'),
+    [elements]
+  );
+
+  const selectedElement = useMemo(
+    () => elements.find((el) => el.id === selectedElementId) || null,
+    [elements, selectedElementId]
+  );
+
+  const categories = useMemo(() => {
+    const set = new Set(inventory.map((i) => i.category).filter(Boolean));
+    return ['ALL', ...Array.from(set)];
+  }, [inventory]);
+
+  const filteredInventory = useMemo(() => {
+    return inventory.filter((item) => {
+      const q = searchQuery.toLowerCase().trim();
+      const rack = elements.find((e) => e.id === item.rackId);
+      const rackName = rack ? rack.name.toLowerCase() : '';
+
+      const matchesSearch =
+        !q ||
+        item.sku.toLowerCase().includes(q) ||
+        item.name.toLowerCase().includes(q) ||
+        (item.barcode && item.barcode.toLowerCase().includes(q)) ||
+        (item.category && item.category.toLowerCase().includes(q)) ||
+        rackName.includes(q) ||
+        (item.binCode && item.binCode.toLowerCase().includes(q));
+
+      const matchesCategory = categoryFilter === 'ALL' || item.category === categoryFilter;
+
+      const status = getStockStatus(item.quantity, item.minStock).label;
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'EMPTY' && item.quantity <= 0) ||
+        (statusFilter === 'LOW' && item.quantity > 0 && item.quantity <= (item.minStock || 20)) ||
+        (statusFilter === 'IN_STOCK' && item.quantity > (item.minStock || 20));
+
+      return matchesSearch && matchesCategory && matchesStatus;
+    });
+  }, [inventory, searchQuery, categoryFilter, statusFilter, elements]);
+
+  // Compute aggregated rack status for visual color coding on map
+  const rackStatusMap = useMemo(() => {
+    const map = {};
+    racks.forEach((rack) => {
+      const items = inventory.filter((i) => i.rackId === rack.id);
+      if (items.length === 0) {
+        map[rack.id] = { status: 'unassigned', count: 0, totalQty: 0, hasEmpty: false, hasLow: false };
+      } else {
+        const totalQty = items.reduce((acc, i) => acc + Number(i.quantity || 0), 0);
+        const hasEmpty = items.some((i) => Number(i.quantity) <= 0);
+        const hasLow = items.some((i) => Number(i.quantity) > 0 && Number(i.quantity) <= (i.minStock || 20));
+        map[rack.id] = {
+          status: hasEmpty ? 'empty' : hasLow ? 'low' : 'healthy',
+          count: items.length,
+          totalQty,
+          hasEmpty,
+          hasLow,
+        };
+      }
+    });
+    return map;
+  }, [racks, inventory]);
+
+  // ============================================================================
+  // AUTHENTICATION HANDLERS
+  // ============================================================================
+
+  const handleLoginSubmit = (e) => {
     e.preventDefault();
-    if (!newIsleCode.trim()) return;
-    const code = newIsleCode.trim().toUpperCase();
-    if (isles.some(i => i.code === code)) {
-      notify('Aisle code already exists!', 'info');
+    setLoginError('');
+    const uname = loginUsername.trim().toLowerCase();
+
+    if (uname === 'warehouse') {
+      if (loginPassword === 'Subli@009') {
+        setUser({ username: 'warehouse', displayName: 'Warehouse Admin', role: 'admin' });
+        setActiveTab('map');
+        showToast('Welcome back, Warehouse Admin!');
+      } else {
+        setLoginError('Invalid Admin password. Hint: use the quick-fill button below.');
+      }
+    } else if (uname === 'staff' || uname === 'user' || uname.length > 0) {
+      setUser({
+        username: uname || 'staff',
+        displayName: `Floor Staff (${uname || 'staff'})`,
+        role: 'user',
+      });
+      setEditMode(false);
+      setActiveTab('map');
+      showToast('Signed in with Floor Staff (Read-Only Map & Stock Search) access.');
+    } else {
+      setLoginError('Please enter a username or select a quick login role.');
+    }
+  };
+
+  const quickLoginAdmin = () => {
+    setLoginUsername('warehouse');
+    setLoginPassword('Subli@009');
+    setLoginError('');
+    setUser({ username: 'warehouse', displayName: 'Warehouse Admin', role: 'admin' });
+    setActiveTab('map');
+    showToast('Logged in as Admin (Full Edit & Approval Access)');
+  };
+
+  const quickLoginStaff = () => {
+    setLoginUsername('staff');
+    setLoginPassword('');
+    setLoginError('');
+    setUser({ username: 'staff', displayName: 'Floor Staff (staff)', role: 'user' });
+    setEditMode(false);
+    setActiveTab('map');
+    showToast('Logged in as Floor Staff (Search & Locate Mode)');
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setEditMode(false);
+    setSelectedElementId(null);
+    setHighlightedRackId(null);
+    setHighlightedProductId(null);
+  };
+
+  // ============================================================================
+  // MAP INTERACTION, DRAG & DROP, ZOOM/PAN
+  // ============================================================================
+
+  const locateProductOnMap = (product) => {
+    setActiveTab('map');
+    setHighlightedProductId(product.id);
+    if (product.rackId) {
+      setHighlightedRackId(product.rackId);
+      setSelectedElementId(product.rackId);
+
+      // Center map on the rack
+      const rack = elements.find((el) => el.id === product.rackId);
+      if (rack && mapContainerRef.current) {
+        const containerW = mapContainerRef.current.clientWidth;
+        const containerH = mapContainerRef.current.clientHeight;
+        const targetZoom = 1.15;
+        setMapZoom(targetZoom);
+        const rackCenterX = rack.x + rack.width / 2;
+        const rackCenterY = rack.y + rack.height / 2;
+        setMapPan({
+          x: containerW / 2 - rackCenterX * targetZoom,
+          y: containerH / 2 - rackCenterY * targetZoom,
+        });
+      }
+      showToast(`Located ${product.sku} in ${elements.find((e) => e.id === product.rackId)?.name || 'Rack'} (Shelf ${product.shelfLevel})`);
+    } else {
+      showToast('This product is not assigned to a rack yet.', 'amber');
+    }
+  };
+
+  const handleCanvasMouseDown = (e) => {
+    if (e.target.dataset.canvasBg === 'true') {
+      setSelectedElementId(null);
+      setIsPanning(true);
+      setPanStart({ x: e.clientX - mapPan.x, y: e.clientY - mapPan.y });
+    }
+  };
+
+  const handleElementMouseDown = (e, el, mode = 'move') => {
+    e.stopPropagation();
+    setSelectedElementId(el.id);
+
+    if (isAdmin && editMode) {
+      setDragState({
+        id: el.id,
+        mode,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: el.x,
+        origY: el.y,
+        origW: el.width,
+        origH: el.height,
+      });
+    }
+  };
+
+  const handleCanvasMouseMove = (e) => {
+    if (dragState && isAdmin && editMode) {
+      const dx = (e.clientX - dragState.startX) / mapZoom;
+      const dy = (e.clientY - dragState.startY) / mapZoom;
+
+      setElements((prev) =>
+        prev.map((el) => {
+          if (el.id !== dragState.id) return el;
+          if (dragState.mode === 'move') {
+            return {
+              ...el,
+              x: Math.max(0, Math.min(CANVAS_WIDTH - el.width, snapToGrid(dragState.origX + dx))),
+              y: Math.max(0, Math.min(CANVAS_HEIGHT - el.height, snapToGrid(dragState.origY + dy))),
+            };
+          } else if (dragState.mode === 'resize') {
+            return {
+              ...el,
+              width: Math.max(30, snapToGrid(dragState.origW + dx)),
+              height: Math.max(30, snapToGrid(dragState.origH + dy)),
+            };
+          }
+          return el;
+        })
+      );
       return;
     }
-    const shelfCount = Number(newIsleCount) || 8;
-    const newIsleObj = {
-      id: `is-${Date.now()}`,
-      zone: `Group ${code.charAt(0)}`,
-      code,
-      name: newIsleName.trim() || `Row ${code}`,
-      shelves: buildShelves(code, shelfCount)
+
+    if (isPanning) {
+      setMapPan({
+        x: e.clientX - panStart.x,
+        y: e.clientY - panStart.y,
+      });
+    }
+  };
+
+  const handleCanvasMouseUp = () => {
+    setDragState(null);
+    setIsPanning(false);
+  };
+
+  const resetMapView = () => {
+    setMapZoom(0.95);
+    setMapPan({ x: 20, y: 20 });
+    setHighlightedRackId(null);
+    setHighlightedProductId(null);
+  };
+
+  // ============================================================================
+  // FLOORPLAN ELEMENT CRUD (ADMIN)
+  // ============================================================================
+
+  const addFloorElement = (type) => {
+    if (!isAdmin) return;
+    const count = elements.filter((e) => e.type === type).length + 1;
+    const defaults = {
+      rack: {
+        name: `RACK N-0${count}`,
+        width: 65,
+        height: 130,
+        color: '#1e293b',
+        borderColor: '#334155',
+        shelvesCount: 4,
+      },
+      aisle: {
+        name: `AISLE 0${count}`,
+        width: 55,
+        height: 360,
+        color: '#f1f5f9',
+        borderColor: '#94a3b8',
+        shelvesCount: 0,
+      },
+      zone: {
+        name: `STAGING ZONE ${count}`,
+        width: 220,
+        height: 110,
+        color: '#ede9fe',
+        borderColor: '#7c3aed',
+        shelvesCount: 0,
+      },
     };
-    setIsles(prev => [...prev, newIsleObj]);
-    setNewIsleCode('');
-    setNewIsleName('');
-    notify(`Successfully created Racking Bay ${code} with ${shelfCount} shelves!`);
+
+    const cfg = defaults[type];
+    const newEl = {
+      id: `${type}-${Date.now()}`,
+      type,
+      name: cfg.name,
+      x: 120 + (count % 5) * 20,
+      y: 120 + (count % 5) * 20,
+      width: cfg.width,
+      height: cfg.height,
+      color: cfg.color,
+      borderColor: cfg.borderColor,
+      shelvesCount: cfg.shelvesCount,
+    };
+
+    setElements((prev) => [...prev, newEl]);
+    setSelectedElementId(newEl.id);
+    setEditMode(true);
+    showToast(`Added ${cfg.name} to floorplan`);
   };
 
-  // Delete Rack
-  const handleDeleteIsle = (isleId, isleCode) => {
-    if (!permissions.canEdit) {
-      notify('Permission denied.', 'info');
-      return;
-    }
-    if (window.confirm(`Are you sure you want to delete Rack ${isleCode}?`)) {
-      setIsles(prev => prev.filter(i => i.id !== isleId));
-      logActivity(`Deleted Rack Bay ${isleCode}`, 'SYSTEM', isleCode);
-      notify(`Racking bay ${isleCode} deleted successfully.`);
-      setInspectedShelf(null);
-    }
+  const duplicateElement = (el) => {
+    if (!isAdmin || !el) return;
+    const copy = {
+      ...el,
+      id: `${el.type}-${Date.now()}`,
+      name: `${el.name} (Copy)`,
+      x: Math.min(CANVAS_WIDTH - el.width, el.x + 30),
+      y: Math.min(CANVAS_HEIGHT - el.height, el.y + 30),
+    };
+    setElements((prev) => [...prev, copy]);
+    setSelectedElementId(copy.id);
+    showToast(`Duplicated ${el.name}`);
   };
 
-  // CSV Export
-  const handleExportCSV = () => {
-    const headers = ['Name', 'SKU', 'Barcode', 'Category', 'Aisle', 'Shelf', 'Quantity', 'MaxCapacity', 'Unit', 'LowStockThreshold', 'Notes'];
-    const rows = products.map(p => [
-      `"${(p.name || '').replace(/"/g, '""')}"`,
-      `"${p.sku}"`,
-      `"${p.barcode || ''}"`,
-      `"${p.category}"`,
-      `"${p.isle}"`,
-      `"${p.shelf}"`,
-      p.quantity,
-      p.maxCapacity || 100,
-      `"${p.unit}"`,
-      p.low_stock_threshold,
-      `"${(p.notes || '').replace(/"/g, '""')}"`
-    ]);
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const deleteElement = (id) => {
+    if (!isAdmin) return;
+    const target = elements.find((e) => e.id === id);
+    setElements((prev) => prev.filter((e) => e.id !== id));
+    // Unassign products from deleted rack
+    setInventory((prev) =>
+      prev.map((item) => (item.rackId === id ? { ...item, rackId: '', binCode: 'UNASSIGNED' } : item))
+    );
+    if (selectedElementId === id) setSelectedElementId(null);
+    showToast(`Removed ${target?.name || 'element'} from floorplan`);
+  };
+
+  const updateSelectedElement = (patch) => {
+    if (!isAdmin || !selectedElementId) return;
+    setElements((prev) =>
+      prev.map((el) => (el.id === selectedElementId ? { ...el, ...patch } : el))
+    );
+  };
+
+  // ============================================================================
+  // REFERENCE FLOORPLAN IMAGE UPLOAD
+  // ============================================================================
+
+  const handleBgImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setBgImage(ev.target.result);
+      setBgConfig((prev) => ({ ...prev, visible: true, locked: false, opacity: 0.65 }));
+      setShowFloorplanPanel(true);
+      setEditMode(true);
+      showToast('Reference floorplan uploaded! Drag/scale it to calibrate your racks.');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  // ============================================================================
+  // INVENTORY CRUD & CSV IMPORT / EXPORT
+  // ============================================================================
+
+  const handleSaveProduct = (formData) => {
+    if (!isAdmin) return;
+    const rack = elements.find((e) => e.id === formData.rackId);
+    const autoBin = rack
+      ? `${rack.name.replace(/^RACK\s*/i, '').replace(/\s+/g, '')}-S${formData.shelfLevel}`
+      : 'UNASSIGNED';
+
+    if (productModal.mode === 'add') {
+      const newProd = {
+        id: `prod-${Date.now()}`,
+        sku: formData.sku.trim(),
+        name: formData.name.trim(),
+        category: formData.category.trim() || 'General',
+        barcode: formData.barcode.trim(),
+        quantity: Number(formData.quantity) || 0,
+        minStock: Number(formData.minStock) || 15,
+        rackId: formData.rackId || '',
+        shelfLevel: Number(formData.shelfLevel) || 1,
+        binCode: formData.binCode.trim() || autoBin,
+      };
+      setInventory((prev) => [newProd, ...prev]);
+      showToast(`Added ${newProd.sku} to inventory`);
+    } else if (productModal.mode === 'edit' && productModal.product) {
+      setInventory((prev) =>
+        prev.map((item) =>
+          item.id === productModal.product.id
+            ? {
+                ...item,
+                sku: formData.sku.trim(),
+                name: formData.name.trim(),
+                category: formData.category.trim() || 'General',
+                barcode: formData.barcode.trim(),
+                quantity: Number(formData.quantity) || 0,
+                minStock: Number(formData.minStock) || 15,
+                rackId: formData.rackId || '',
+                shelfLevel: Number(formData.shelfLevel) || 1,
+                binCode: formData.binCode.trim() || autoBin,
+              }
+            : item
+        )
+      );
+      showToast(`Updated ${formData.sku}`);
+    }
+    setProductModal({ open: false, mode: 'add', product: null, presetRackId: '', presetShelf: 1 });
+  };
+
+  const handleDeleteProduct = (prod) => {
+    if (!isAdmin) return;
+    setInventory((prev) => prev.filter((p) => p.id !== prod.id));
+    showToast(`Deleted ${prod.sku}`);
+  };
+
+  const handleQuickAdjustStock = (prodId, delta) => {
+    if (!isAdmin) return;
+    setInventory((prev) =>
+      prev.map((p) =>
+        p.id === prodId ? { ...p, quantity: Math.max(0, Number(p.quantity) + delta) } : p
+      )
+    );
+  };
+
+  const handleCSVUpload = (e) => {
+    if (!isAdmin) return;
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const rows = parseCSV(ev.target.result);
+        if (rows.length === 0) {
+          showToast('CSV file appeared empty or invalid.', 'red');
+          return;
+        }
+
+        let addedCount = 0;
+        let updatedCount = 0;
+
+        setInventory((prev) => {
+          const updatedList = [...prev];
+
+          rows.forEach((row, index) => {
+            const sku = row.sku || row.itemcode || `SKU-${Date.now()}-${index}`;
+            const name = row.name || row.productname || row.description || 'Unnamed Product';
+            const category = row.category || 'General';
+            const barcode = row.barcode || row.upc || '';
+            const quantity = parseInt(row.quantity || row.qty || row.stock || '0', 10) || 0;
+            const minStock = parseInt(row.minstock || row.reorderlevel || '15', 10) || 15;
+            const shelfLevel = parseInt(row.shelf || row.shelflevel || row.level || '1', 10) || 1;
+
+            // Match rack by name or id (e.g., "RACK A-01" or "A-01" or "rack-a1")
+            const rawRack = (row.rack || row.rackname || row.location || '').toLowerCase().trim();
+            const matchedRack = elements.find(
+              (el) =>
+                el.type === 'rack' &&
+                (el.id.toLowerCase() === rawRack ||
+                  el.name.toLowerCase() === rawRack ||
+                  el.name.toLowerCase().replace(/^rack\s*/i, '') === rawRack.replace(/^rack\s*/i, ''))
+            );
+
+            const rackId = matchedRack ? matchedRack.id : '';
+            const binCode =
+              row.bincode ||
+              row.bin ||
+              (matchedRack
+                ? `${matchedRack.name.replace(/^RACK\s*/i, '').replace(/\s+/g, '')}-S${shelfLevel}`
+                : 'UNASSIGNED');
+
+            const existingIdx = updatedList.findIndex(
+              (item) => item.sku.toLowerCase() === sku.toLowerCase()
+            );
+
+            if (existingIdx >= 0) {
+              updatedList[existingIdx] = {
+                ...updatedList[existingIdx],
+                name,
+                category,
+                barcode: barcode || updatedList[existingIdx].barcode,
+                quantity,
+                minStock,
+                rackId: rackId || updatedList[existingIdx].rackId,
+                shelfLevel,
+                binCode,
+              };
+              updatedCount++;
+            } else {
+              updatedList.unshift({
+                id: `prod-csv-${Date.now()}-${index}`,
+                sku,
+                name,
+                category,
+                barcode,
+                quantity,
+                minStock,
+                rackId,
+                shelfLevel,
+                binCode,
+              });
+              addedCount++;
+            }
+          });
+
+          return updatedList;
+        });
+
+        showToast(`CSV Imported: ${addedCount} added, ${updatedCount} updated.`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error parsing CSV file.', 'red');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const downloadSampleCSV = () => {
+    const csvContent = [
+      'SKU,Name,Category,Barcode,Quantity,MinStock,Rack,ShelfLevel,BinCode',
+      'SUB-2050,"15oz Color-Changing Magic Mug (Box 36)",Drinkware,89012349901,96,20,"RACK A-02",1,A02-S1-B1',
+      'VINYL-HTV-BLK,"Matte Black Heat Transfer Vinyl Roll 50cm",Media,89012349902,34,10,"RACK B-02",2,B02-S2-B1',
+      'CUSH-40X40-LIN,"Linen Effect Sublimation Cushion Cover 40x40",Homeware,89012349903,150,40,"RACK C-03",3,C03-S3-B2',
+      'CAP-TRUCK-NVY,"Foam Front Sublimation Trucker Cap Navy",Apparel,89012349904,12,25,"RACK E-02",2,E02-S2-B1',
+    ].join('\n');
+
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `rackflow_inventory_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = url;
+    link.setAttribute('download', 'warehouse_sample_import.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    notify('Inventory successfully exported to CSV');
   };
 
-  // CSV Import
-  const handleImportCSV = () => {
-    try {
-      const lines = csvText.trim().split('\n');
-      if (lines.length < 2) {
-        notify('CSV data is empty or invalid format', 'info');
-        return;
-      }
-      let addedCount = 0;
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').trim());
-        if (cols.length >= 7) {
-          const [name, sku, barcode, category, isle, shelf, qty, maxCap, unit, thresh, notes] = cols;
-          const newProd = {
-            id: `p-${Date.now()}-${i}`,
-            name: name || 'Imported Item',
-            sku: sku || `SKU-${i}`,
-            barcode: barcode || '',
-            category: category || 'General',
-            isle: isle || 'AA',
-            shelf: shelf || 'AA-1',
-            quantity: Number(qty) || 10,
-            maxCapacity: Number(maxCap) || 100,
-            unit: unit || 'pcs',
-            low_stock_threshold: Number(thresh) || 10,
-            notes: notes || ''
-          };
-          setProducts(prev => [newProd, ...prev]);
-          addedCount++;
-        }
-      }
-      logActivity(`Imported ${addedCount} products via CSV`, 'BULK', 'CSV Import');
-      notify(`Successfully imported ${addedCount} products!`);
-      setCsvImportModal(false);
-      setCsvText('');
-    } catch (err) {
-      notify('Error parsing CSV format. Please verify columns.', 'info');
-    }
-  };
-
-  const zoneGroups = useMemo(() => {
-    const groups = new Map();
-    isles.forEach((isle) => {
-      const z = isle.zone || `Group ${isle.code.charAt(0)}`;
-      if (!groups.has(z)) groups.set(z, []);
-      groups.get(z).push(isle);
+  const exportInventoryCSV = () => {
+    const headers = 'SKU,Name,Category,Barcode,Quantity,MinStock,Rack,ShelfLevel,BinCode';
+    const rows = inventory.map((item) => {
+      const rackName = elements.find((e) => e.id === item.rackId)?.name || 'UNASSIGNED';
+      return [
+        `"${item.sku}"`,
+        `"${item.name.replace(/"/g, '""')}"`,
+        `"${item.category}"`,
+        `"${item.barcode || ''}"`,
+        item.quantity,
+        item.minStock || 15,
+        `"${rackName}"`,
+        item.shelfLevel || 1,
+        `"${item.binCode || ''}"`,
+      ].join(',');
     });
-    return Array.from(groups.entries());
-  }, [isles]);
 
-  const visibleZoneGroups = useMemo(() => {
-    if (selectedZone === 'ALL') return zoneGroups;
-    return zoneGroups.filter(([zoneName]) => zoneName === selectedZone);
-  }, [zoneGroups, selectedZone]);
+    const csvContent = [headers, ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `warehouse_stock_export_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Exported current inventory to CSV');
+  };
 
-  return (
-    <div className="min-h-screen font-sans antialiased flex flex-col bg-sky-50 text-slate-900">
-      
-      {/* Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 bg-sky-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-sky-700 text-sm font-semibold">
-          <span className={`w-3 h-3 rounded-full ${toast.type === 'info' ? 'bg-sky-400' : 'bg-emerald-400'}`} />
-          <span>{toast.msg}</span>
-        </div>
-      )}
+  // ============================================================================
+  // STOCK DEPLETION REQUEST WORKFLOW (USER -> ADMIN APPROVAL)
+  // ============================================================================
 
-      {/* Top Navbar */}
-      <header className="bg-gradient-to-r from-sky-950 via-sky-900 to-indigo-950 text-white border-b border-sky-800 sticky top-0 z-30 shadow-md">
-        <div className="max-w-[1680px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-600 flex items-center justify-center shadow-inner">
-              <Layers className="w-5 h-5 text-white" />
+  const openDepletionModal = (product) => {
+    setDepletionModal({
+      open: true,
+      product,
+      note: '',
+    });
+  };
+
+  const submitDepletionRequest = (e) => {
+    e.preventDefault();
+    const prod = depletionModal.product;
+    if (!prod) return;
+
+    const existingPending = requests.find(
+      (r) => r.productId === prod.id && r.status === 'pending'
+    );
+    if (existingPending) {
+      showToast('An empty stock request is already pending for this item.', 'amber');
+      setDepletionModal({ open: false, product: null, note: '' });
+      return;
+    }
+
+    const rack = elements.find((el) => el.id === prod.rackId);
+    const newReq = {
+      id: `req-${Date.now()}`,
+      productId: prod.id,
+      sku: prod.sku,
+      productName: prod.name,
+      rackId: prod.rackId || '',
+      rackName: rack ? rack.name : 'Unassigned Rack',
+      shelfLevel: prod.shelfLevel || 1,
+      currentQty: prod.quantity,
+      requestedBy: user?.displayName || 'Floor Staff',
+      note: depletionModal.note.trim() || 'Shelf verified empty on warehouse floor.',
+      timestamp: new Date().toISOString(),
+      status: 'pending',
+    };
+
+    setRequests((prev) => [newReq, ...prev]);
+    setDepletionModal({ open: false, product: null, note: '' });
+    showToast(`Empty stock report submitted for ${prod.sku}. Awaiting Admin approval.`);
+  };
+
+  const handleApproveRequest = (req) => {
+    if (!isAdmin) return;
+    // 1. Set product stock to 0 and mark shelf slot empty
+    setInventory((prev) =>
+      prev.map((item) =>
+        item.id === req.productId || item.sku === req.sku
+          ? { ...item, quantity: 0 }
+          : item
+      )
+    );
+    // 2. Mark request approved
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === req.id
+          ? { ...r, status: 'approved', resolvedAt: new Date().toISOString(), resolvedBy: user.username }
+          : r
+      )
+    );
+    showToast(`Approved: ${req.sku} stock set to 0 & shelf marked empty on map.`);
+  };
+
+  const handleRejectRequest = (req) => {
+    if (!isAdmin) return;
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === req.id
+          ? { ...r, status: 'rejected', resolvedAt: new Date().toISOString(), resolvedBy: user.username }
+          : r
+      )
+    );
+    showToast(`Rejected depletion request for ${req.sku}`, 'amber');
+  };
+
+  const resetAllDemoData = () => {
+    setElements(INITIAL_FLOOR_ELEMENTS);
+    setInventory(INITIAL_INVENTORY);
+    setRequests(INITIAL_REQUESTS);
+    setBgImage(null);
+    setBgConfig({ opacity: 0.55, scale: 1, offsetX: 0, offsetY: 0, locked: true, visible: true });
+    setSelectedElementId(null);
+    setHighlightedRackId(null);
+    setHighlightedProductId(null);
+    showToast('Warehouse data reset to factory defaults.');
+  };
+
+  // ============================================================================
+  // RENDER: LOGIN SCREEN
+  // ============================================================================
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-4 relative overflow-hidden">
+        {/* Subtle industrial blueprint grid background */}
+        <div
+          className="absolute inset-0 opacity-15 pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, #38bdf8 1px, transparent 1px), linear-gradient(to bottom, #38bdf8 1px, transparent 1px)',
+            backgroundSize: '40px 40px',
+          }}
+        />
+
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 sm:p-8 relative z-10">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/30">
+              <Warehouse className="w-7 h-7 text-white" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-lg tracking-tight">RackFlow WMS</span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/30">
-                  {currentUser.role}
-                </span>
-              </div>
-              <p className="text-[11px] text-sky-300 hidden sm:block">
-                High-Performance Enterprise Warehouse System
-              </p>
+              <h1 className="text-xl font-bold text-white tracking-tight">SubliGrid WMS</h1>
+              <p className="text-xs text-slate-400">Visual Warehouse Mapping & Stock Control</p>
             </div>
           </div>
 
-          {/* Navigation Tabs */}
-          <nav className="flex items-center bg-sky-900/90 p-1 rounded-xl border border-sky-800 overflow-x-auto max-w-full">
-            <button
-              onClick={() => setActiveTab('map')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'map' ? 'bg-sky-600 text-white shadow' : 'text-sky-200 hover:text-white'}`}
-            >
-              🗺️ Map ({isles.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('inventory')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'inventory' ? 'bg-sky-600 text-white shadow' : 'text-sky-200 hover:text-white'}`}
-            >
-              📦 Inventory ({products.length})
-            </button>
-            <button
-              onClick={() => setActiveTab('requests')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition relative ${activeTab === 'requests' ? 'bg-sky-600 text-white shadow' : 'text-sky-200 hover:text-white'}`}
-            >
-              🔔 Notifications {warehouseStats.pendingRequests > 0 && <span className="ml-1.5 px-1.5 py-0.2 bg-rose-500 text-white text-[10px] rounded-full">{warehouseStats.pendingRequests}</span>}
-            </button>
-            <button
-              onClick={() => setActiveTab('settings')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === 'settings' ? 'bg-sky-600 text-white shadow' : 'text-sky-200 hover:text-white'}`}
-            >
-              ⚙️ Settings &amp; Setup
-            </button>
-          </nav>
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Username
+              </label>
+              <input
+                type="text"
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+                placeholder="warehouse or staff"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm"
+              />
+            </div>
 
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => setAutoRefreshActive(!autoRefreshActive)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${autoRefreshActive ? 'bg-emerald-900/50 text-emerald-300 border-emerald-700' : 'bg-sky-900 text-sky-300 border-sky-700'}`}
-              title="Toggle Live Auto-Refresh Polling"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${autoRefreshActive ? 'animate-spin' : ''}`} />
-              <span>{autoRefreshActive ? 'Auto-Sync On' : 'Paused'}</span>
-            </button>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                Password <span className="text-slate-500 normal-case font-normal">(Required for Admin)</span>
+              </label>
+              <input
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm"
+              />
+            </div>
 
-            {permissions.canEdit && (
-              <button
-                onClick={() => setCsvImportModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-900 hover:bg-sky-800 text-xs font-bold text-sky-200 border border-sky-700 transition"
-              >
-                <Upload className="w-3.5 h-3.5 text-sky-300" />
-                <span>Import CSV</span>
-              </button>
+            {loginError && (
+              <div className="p-3 rounded-lg bg-red-950/60 border border-red-800/70 text-red-300 text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" />
+                <span>{loginError}</span>
+              </div>
             )}
 
             <button
-              onClick={handleExportCSV}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-900 hover:bg-sky-800 text-xs font-bold text-sky-200 border border-sky-700 transition"
+              type="submit"
+              className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-lg shadow-md transition-colors text-sm flex items-center justify-center gap-2"
             >
-              <Download className="w-3.5 h-3.5 text-emerald-300" />
-              <span>Export CSV</span>
+              <span>Sign In to Warehouse</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
+          </form>
 
-            <div className="flex items-center gap-2 bg-sky-900 border border-sky-700 rounded-xl px-3 py-1.5">
-              <User className="w-4 h-4 text-sky-300 shrink-0" />
-              <select
-                aria-label="Switch Active User"
-                value={activeUserId}
-                onChange={(e) => setActiveUserId(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+          <div className="mt-6 pt-6 border-t border-slate-800">
+            <p className="text-xs text-slate-400 text-center mb-3 font-medium">
+              Quick Role Access (Demo & Floor Terminals)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={quickLoginAdmin}
+                className="p-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 hover:border-blue-500/60 text-left transition-all group"
               >
-                {users.map((u) => (
-                  <option key={u.id} value={u.id} className="bg-sky-950 text-white">
-                    {u.name} ({u.role})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-      </header>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Admin Login
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-blue-400" />
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  User: <code className="text-slate-200">warehouse</code>
+                </div>
+                <div className="text-[10px] text-slate-500">Full Map Edit, CSV & Approvals</div>
+              </button>
 
-      {/* KPI Overview Bar */}
-      <div className="bg-white border-b border-sky-200 shadow-2xs">
-        <div className="max-w-[1680px] mx-auto px-4 sm:px-6 py-3 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-          <div className="bg-sky-50/70 p-2.5 rounded-xl border border-sky-200">
-            <div className="text-[11px] font-bold text-sky-700">Total Products</div>
-            <div className="text-base font-extrabold text-slate-900">{warehouseStats.totalProducts} SKUs</div>
-          </div>
-          <div className="bg-sky-50/70 p-2.5 rounded-xl border border-sky-200">
-            <div className="text-[11px] font-bold text-sky-700">Stored Units</div>
-            <div className="text-base font-extrabold text-sky-700">{warehouseStats.totalUnits.toLocaleString()}</div>
-          </div>
-          <div className="bg-sky-50/70 p-2.5 rounded-xl border border-sky-200">
-            <div className="text-[11px] font-bold text-sky-700">Warehouse Capacity</div>
-            <div className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <span>{warehouseStats.capacityPct}%</span>
-              <div className="flex-1 h-2 bg-sky-200 rounded-full overflow-hidden max-w-[60px]">
-                <div className="h-full rounded-full bg-sky-600" style={{ width: `${warehouseStats.capacityPct}%` }} />
-              </div>
+              <button
+                type="button"
+                onClick={quickLoginStaff}
+                className="p-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700 hover:border-emerald-500/60 text-left transition-all group"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5" />
+                    Floor Staff
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-emerald-400" />
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  User: <code className="text-slate-200">staff</code>
+                </div>
+                <div className="text-[10px] text-slate-500">Locate Stock & Report Empty</div>
+              </button>
             </div>
-          </div>
-          <div className="bg-sky-50/70 p-2.5 rounded-xl border border-sky-200">
-            <div className="text-[11px] font-bold text-sky-700">Empty Shelves</div>
-            <div className="text-base font-extrabold text-slate-700">{warehouseStats.emptyShelves} Bins</div>
-          </div>
-          <div
-            onClick={() => { setStatusFilter('LOW'); setActiveTab('inventory'); }}
-            className="bg-sky-50/70 p-2.5 rounded-xl border border-sky-200 cursor-pointer hover:border-amber-400 transition"
-            title="Click to filter low stock items"
-          >
-            <div className="text-[11px] font-bold text-sky-700">Low Stock (Click)</div>
-            <div className="text-base font-extrabold text-amber-700">{warehouseStats.lowStock} Items</div>
-          </div>
-          <div
-            onClick={() => { setStatusFilter('OUT'); setActiveTab('inventory'); }}
-            className="bg-sky-50/70 p-2.5 rounded-xl border border-sky-200 cursor-pointer hover:border-rose-400 transition"
-            title="Click to filter out of stock items"
-          >
-            <div className="text-[11px] font-bold text-sky-700">Out of Stock (Click)</div>
-            <div className="text-base font-extrabold text-rose-600">{warehouseStats.outOfStock} Items</div>
           </div>
         </div>
       </div>
+    );
+  }
 
-      <main className="flex-1 max-w-[1680px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+  // ============================================================================
+  // RENDER: AUTHENTICATED APPLICATION SHELL
+  // ============================================================================
 
-        {/* ================================================================== */}
-        {/* TAB 1: INTERACTIVE INDUSTRIAL RACKING MAP */}
-        {/* ================================================================== */}
-        {activeTab === 'map' && (
-          <div className="space-y-6">
-            <div className="bg-white rounded-2xl border border-sky-200 p-4 sm:p-5 shadow-2xs flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3 flex-1">
-                <div className="relative flex-1 min-w-[240px]">
-                  <Search className="w-4 h-4 text-sky-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search SKU, name, or shelf (e.g. AA-1)..."
-                    className="w-full pl-10 pr-9 py-2 text-sm bg-sky-50/50 border border-sky-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                  />
-                  {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sky-400 hover:text-sky-600 text-xs">✕</button>
+  return (
+    <div className="h-screen w-full bg-slate-100 text-slate-900 flex flex-col md:flex-row overflow-hidden select-none">
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`fixed bottom-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all ${
+            toast.type === 'red'
+              ? 'bg-red-900 text-white border-red-700'
+              : toast.type === 'amber'
+              ? 'bg-amber-900 text-white border-amber-700'
+              : 'bg-slate-900 text-white border-slate-700'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toast.message}</span>
+        </div>
+      )}
+
+      {/* Mobile Top Header */}
+      <div className="md:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+            <Warehouse className="w-4 h-4 text-white" />
+          </div>
+          <div>
+            <div className="font-bold text-sm leading-tight">SubliGrid WMS</div>
+            <div className="text-[11px] text-slate-400">{user.displayName}</div>
+          </div>
+        </div>
+        <button
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          className="p-2 rounded-lg bg-slate-800 text-slate-200"
+        >
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+      </div>
+
+      {/* Sidebar Navigation */}
+      <aside
+        className={`${
+          mobileMenuOpen ? 'fixed inset-0 z-40 flex' : 'hidden'
+        } md:flex md:static w-full md:w-64 bg-slate-900 text-slate-200 flex-col justify-between border-r border-slate-800 shrink-0`}
+      >
+        <div>
+          {/* Brand Header */}
+          <div className="hidden md:flex items-center gap-3 px-5 py-5 border-b border-slate-800">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/20">
+              <Warehouse className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="font-bold text-white tracking-tight text-base">SubliGrid WMS</h1>
+              <span
+                className={`inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full mt-0.5 ${
+                  isAdmin
+                    ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                    : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                }`}
+              >
+                {isAdmin ? <ShieldCheck className="w-3 h-3" /> : <User className="w-3 h-3" />}
+                {isAdmin ? 'Admin Mode' : 'Staff View-Only'}
+              </span>
+            </div>
+          </div>
+
+          {/* Nav Links */}
+          <nav className="p-3 space-y-1.5">
+            <button
+              onClick={() => {
+                setActiveTab('map');
+                setMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                activeTab === 'map'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <MapIcon className="w-4 h-4" />
+                Warehouse Map
+              </span>
+              {highlightedRackId && (
+                <span className="w-2 h-2 rounded-full bg-sky-300 animate-ping" />
+              )}
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('inventory');
+                setMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                activeTab === 'inventory'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Package className="w-4 h-4" />
+                Stock & SKUs
+              </span>
+              <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">
+                {inventory.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('requests');
+                setMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                activeTab === 'requests'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <AlertTriangle className="w-4 h-4" />
+                Depletion Requests
+              </span>
+              {pendingRequestsCount > 0 && (
+                <span className="text-xs font-bold bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full">
+                  {pendingRequestsCount}
+                </span>
+              )}
+            </button>
+
+            {isAdmin && (
+              <button
+                onClick={() => {
+                  setActiveTab('import');
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  activeTab === 'import'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <FileSpreadsheet className="w-4 h-4" />
+                  CSV Bulk Sync
+                </span>
+              </button>
+            )}
+          </nav>
+
+          {/* Quick Stock Locator Widget inside Sidebar */}
+          <div className="px-3 mt-4">
+            <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
+                <Navigation className="w-3.5 h-3.5 text-blue-400" />
+                Quick Floor Locator
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-2.5" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Type SKU or Name..."
+                  className="w-full pl-8 pr-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              {searchQuery.trim() !== '' && (
+                <div className="mt-2 max-h-48 overflow-y-auto space-y-1.5 pr-0.5">
+                  {filteredInventory.length === 0 ? (
+                    <div className="text-xs text-slate-500 py-2 text-center">No matching SKUs</div>
+                  ) : (
+                    filteredInventory.slice(0, 6).map((item) => {
+                      const rack = elements.find((e) => e.id === item.rackId);
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            locateProductOnMap(item);
+                            setMobileMenuOpen(false);
+                          }}
+                          className="w-full text-left p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-blue-500/50 transition-all"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-blue-400">{item.sku}</span>
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${
+                                item.quantity <= 0
+                                  ? 'bg-red-500/20 text-red-300'
+                                  : 'bg-emerald-500/20 text-emerald-300'
+                              }`}
+                            >
+                              Qty: {item.quantity}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 truncate">{item.name}</div>
+                          <div className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-sky-400" />
+                            {rack ? `${rack.name} • Shelf ${item.shelfLevel}` : 'Unassigned'}
+                          </div>
+                        </button>
+                      );
+                    })
                   )}
                 </div>
-                <div className="flex items-center gap-1.5 bg-sky-100/60 p-1 rounded-xl border border-sky-200">
-                  {['ALL', 'Group A', 'Group B', 'Group C'].map((zone) => (
-                    <button
-                      key={zone}
-                      onClick={() => setSelectedZone(zone)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition ${selectedZone === zone ? 'bg-sky-700 text-white shadow-2xs' : 'text-sky-800 hover:text-sky-950'}`}
-                    >
-                      {zone}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button onClick={() => setMapZoom(z => Math.max(0.75, z - 0.1))} className="px-3 py-1.5 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-xl text-xs font-bold">Zoom -</button>
-                <span className="text-xs font-bold w-12 text-center text-sky-900">{Math.round(mapZoom * 100)}%</span>
-                <button onClick={() => setMapZoom(z => Math.min(1.3, z + 0.1))} className="px-3 py-1.5 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-xl text-xs font-bold">Zoom +</button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Controls */}
+        <div className="p-3 border-t border-slate-800 space-y-2">
+          {isAdmin && (
+            <button
+              onClick={resetAllDemoData}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset Default Blueprint
+            </button>
+          )}
+          <div className="flex items-center justify-between px-2 py-1.5 bg-slate-950/60 rounded-lg border border-slate-800/80">
+            <div className="truncate">
+              <div className="text-xs font-semibold text-white truncate">{user.displayName}</div>
+              <div className="text-[10px] text-slate-400">
+                {isAdmin ? 'Full Privileges' : 'Search & Depletion Only'}
               </div>
             </div>
+            <button
+              onClick={handleLogout}
+              title="Sign Out"
+              className="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </aside>
 
-            {/* Realistic Industrial Racking Visualizer Grid */}
-            <div className="bg-white rounded-2xl border border-sky-200 p-6 shadow-2xs overflow-x-auto">
-              <div style={{ transform: `scale(${mapZoom})`, transformOrigin: 'top left', transition: 'transform 0.2s ease' }} className="space-y-8 min-w-[920px]">
-                {visibleZoneGroups.map(([zoneName, zoneIsles]) => (
-                  <div key={zoneName} className="space-y-4">
-                    <div className="flex items-center justify-between border-b-2 border-sky-200 pb-2">
-                      <h3 className="text-sm font-black uppercase tracking-wider text-sky-950 flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-sky-600" />
-                        <span>{zoneName} Industrial Racking Bays</span>
-                      </h3>
-                      <span className="text-xs font-bold text-sky-700">{zoneIsles.length} Heavy-Duty Racks Configured</span>
+      {/* ========================================================================
+          MAIN WORKSPACE AREA
+      ======================================================================== */}
+      <main className="flex-1 flex flex-col h-full overflow-hidden bg-slate-100">
+        {/* ----------------------------------------------------------------------
+            TAB 1: INTERACTIVE WAREHOUSE FLOORPLAN MAP
+        ---------------------------------------------------------------------- */}
+        {activeTab === 'map' && (
+          <div className="flex-1 flex flex-col h-full overflow-hidden">
+            {/* Map Top Toolbar */}
+            <header className="bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-sm z-20">
+              <div className="flex items-center gap-3">
+                <h2 className="font-bold text-slate-800 text-base flex items-center gap-2">
+                  <MapIcon className="w-4 h-4 text-blue-600" />
+                  <span>Warehouse Floorplan</span>
+                </h2>
+
+                {/* Role Mode Pill / Admin Edit Switch */}
+                {isAdmin ? (
+                  <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    <button
+                      onClick={() => setEditMode(false)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                        !editMode
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Eye className="w-3.5 h-3.5 text-blue-600" />
+                      Inspect Mode
+                    </button>
+                    <button
+                      onClick={() => setEditMode(true)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                        editMode
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <Move className="w-3.5 h-3.5" />
+                      Floor Builder
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full font-medium">
+                    Click any Rack to view shelves & report empty stock
+                  </span>
+                )}
+              </div>
+
+              {/* Admin Builder Actions */}
+              <div className="flex flex-wrap items-center gap-2">
+                {isAdmin && editMode && (
+                  <>
+                    <button
+                      onClick={() => addFloorElement('rack')}
+                      className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-sky-400" />
+                      Add Rack
+                    </button>
+                    <button
+                      onClick={() => addFloorElement('aisle')}
+                      className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-slate-500" />
+                      Add Aisle
+                    </button>
+                    <button
+                      onClick={() => addFloorElement('zone')}
+                      className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-purple-500" />
+                      Add Zone
+                    </button>
+                    <div className="h-5 w-px bg-slate-200 mx-0.5" />
+                  </>
+                )}
+
+                {/* Reference Floorplan Image Upload & Controls (Admin) */}
+                {isAdmin && (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      ref={bgFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleBgImageUpload}
+                      className="hidden"
+                    />
+                    <button
+                      onClick={() => bgFileInputRef.current?.click()}
+                      className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                      title="Upload an image of your warehouse floorplan to trace racks directly over it"
+                    >
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      {bgImage ? 'Replace Floorplan Image' : 'Upload Reference Image'}
+                    </button>
+                    {bgImage && (
+                      <button
+                        onClick={() => setShowFloorplanPanel(!showFloorplanPanel)}
+                        className={`p-1.5 rounded-lg border text-xs font-medium ${
+                          showFloorplanPanel
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                        title="Calibrate Reference Image"
+                      >
+                        <Sliders className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Zoom & Grid Controls */}
+                <div className="flex items-center bg-slate-100 rounded-lg border border-slate-200 p-0.5">
+                  <button
+                    onClick={() => setShowGrid(!showGrid)}
+                    title="Toggle Blueprint Grid"
+                    className={`p-1.5 rounded-md ${
+                      showGrid ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'
+                    }`}
+                  >
+                    <Grid className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setMapZoom((z) => Math.max(0.45, +(z - 0.1).toFixed(2)))}
+                    title="Zoom Out"
+                    className="p-1.5 text-slate-600 hover:text-slate-900"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-[11px] font-mono font-semibold px-1.5 text-slate-700">
+                    {Math.round(mapZoom * 100)}%
+                  </span>
+                  <button
+                    onClick={() => setMapZoom((z) => Math.min(2.0, +(z + 0.1).toFixed(2)))}
+                    title="Zoom In"
+                    className="p-1.5 text-slate-600 hover:text-slate-900"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={resetMapView}
+                    title="Reset View"
+                    className="p-1.5 text-slate-600 hover:text-slate-900"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            {/* Reference Image Calibration Bar (Collapsible) */}
+            {isAdmin && bgImage && showFloorplanPanel && (
+              <div className="bg-indigo-950 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs border-b border-indigo-800 z-20">
+                <div className="flex items-center gap-2 font-semibold text-indigo-200">
+                  <Layers className="w-4 h-4 text-indigo-400" />
+                  <span>Reference Floorplan Overlay Calibration:</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2">
+                    <span className="text-indigo-300">Opacity:</span>
+                    <input
+                      type="range"
+                      min="0.1"
+                      max="1"
+                      step="0.05"
+                      value={bgConfig.opacity}
+                      onChange={(e) =>
+                        setBgConfig((p) => ({ ...p, opacity: parseFloat(e.target.value) }))
+                      }
+                      className="w-24 accent-indigo-400"
+                    />
+                    <span className="font-mono w-8">{Math.round(bgConfig.opacity * 100)}%</span>
+                  </label>
+
+                  <label className="flex items-center gap-2">
+                    <span className="text-indigo-300">Scale:</span>
+                    <input
+                      type="range"
+                      min="0.4"
+                      max="2"
+                      step="0.05"
+                      value={bgConfig.scale}
+                      onChange={(e) =>
+                        setBgConfig((p) => ({ ...p, scale: parseFloat(e.target.value) }))
+                      }
+                      className="w-24 accent-indigo-400"
+                    />
+                    <span className="font-mono w-10">{Math.round(bgConfig.scale * 100)}%</span>
+                  </label>
+
+                  <div className="flex items-center gap-1">
+                    <span className="text-indigo-300 mr-1">Nudge:</span>
+                    <button
+                      onClick={() => setBgConfig((p) => ({ ...p, offsetX: p.offsetX - 10 }))}
+                      className="px-2 py-0.5 bg-indigo-900 hover:bg-indigo-800 rounded"
+                    >
+                      ←
+                    </button>
+                    <button
+                      onClick={() => setBgConfig((p) => ({ ...p, offsetX: p.offsetX + 10 }))}
+                      className="px-2 py-0.5 bg-indigo-900 hover:bg-indigo-800 rounded"
+                    >
+                      →
+                    </button>
+                    <button
+                      onClick={() => setBgConfig((p) => ({ ...p, offsetY: p.offsetY - 10 }))}
+                      className="px-2 py-0.5 bg-indigo-900 hover:bg-indigo-800 rounded"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      onClick={() => setBgConfig((p) => ({ ...p, offsetY: p.offsetY + 10 }))}
+                      className="px-2 py-0.5 bg-indigo-900 hover:bg-indigo-800 rounded"
+                    >
+                      ↓
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={() => setBgConfig((p) => ({ ...p, visible: !p.visible }))}
+                    className="px-2.5 py-1 rounded bg-indigo-800 hover:bg-indigo-700 font-medium"
+                  >
+                    {bgConfig.visible ? 'Hide Image' : 'Show Image'}
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setBgImage(null);
+                      setShowFloorplanPanel(false);
+                      showToast('Removed reference floorplan image.');
+                    }}
+                    className="px-2.5 py-1 rounded bg-red-900/80 hover:bg-red-800 text-red-200 font-medium"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Main Split View: Interactive Map Canvas + Right Inspector Drawer */}
+            <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+              {/* Interactive Canvas Viewport */}
+              <div
+                ref={mapContainerRef}
+                onMouseDown={handleCanvasMouseDown}
+                onMouseMove={handleCanvasMouseMove}
+                onMouseUp={handleCanvasMouseUp}
+                onMouseLeave={handleCanvasMouseUp}
+                data-canvas-bg="true"
+                className="flex-1 relative overflow-hidden bg-slate-200/80 cursor-grab active:cursor-grabbing"
+              >
+                {/* Floating Map Search Overlay for Staff & Admin */}
+                <div className="absolute top-3 left-3 z-20 w-72 sm:w-80">
+                  <div className="bg-white/95 backdrop-blur-md rounded-xl shadow-lg border border-slate-200/90 p-2">
+                    <div className="relative flex items-center">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-2.5" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search SKU, Product, or Rack..."
+                        className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+                      />
+                      {searchQuery && (
+                        <button
+                          onClick={() => {
+                            setSearchQuery('');
+                            setHighlightedRackId(null);
+                            setHighlightedProductId(null);
+                          }}
+                          className="absolute right-2 text-slate-400 hover:text-slate-700"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                      {zoneIsles.map((isle) => (
-                        <div key={isle.id} className="bg-gradient-to-b from-sky-950 to-indigo-950 text-white border-2 border-sky-800 rounded-2xl p-4 shadow-xl space-y-3 relative overflow-hidden">
-                          {/* Industrial Racking Frame Header */}
-                          <div className="flex items-center justify-between border-b border-sky-800/80 pb-2">
-                            <span className="font-black text-xs text-sky-300 tracking-wider flex items-center gap-1.5">
-                              <span className="w-2.5 h-2.5 rounded-sm bg-sky-500 shadow-inner" />
-                              RACK {isle.code} ({isle.name})
-                            </span>
-                            
-                            {/* Edit / Delete Rack Buttons */}
-                            {permissions.canEdit && (
-                              <div className="flex items-center gap-1">
-                                <button
-                                  onClick={() => setEditRackModal({ open: true, isle })}
-                                  className="p-1 text-sky-300 hover:text-white bg-sky-900/60 hover:bg-sky-800 rounded text-[10px] font-bold px-1.5"
-                                  title="Edit Rack Name or Shelves"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteIsle(isle.id, isle.code)}
-                                  className="p-1 text-rose-300 hover:text-white bg-rose-950/60 hover:bg-rose-900 rounded text-[10px] font-bold px-1.5"
-                                  title="Delete Entire Rack"
-                                >
-                                  Del
-                                </button>
+                    {searchQuery.trim() !== '' && (
+                      <div className="mt-1.5 max-h-56 overflow-y-auto divide-y divide-slate-100">
+                        {filteredInventory.length === 0 ? (
+                          <div className="py-3 text-center text-xs text-slate-500">
+                            No products match "{searchQuery}"
+                          </div>
+                        ) : (
+                          filteredInventory.map((prod) => {
+                            const rack = elements.find((e) => e.id === prod.rackId);
+                            const st = getStockStatus(prod.quantity, prod.minStock);
+                            return (
+                              <div
+                                key={prod.id}
+                                onClick={() => locateProductOnMap(prod)}
+                                className="p-2 hover:bg-blue-50/80 cursor-pointer rounded-lg transition-colors flex items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-bold text-xs text-blue-700">
+                                      {prod.sku}
+                                    </span>
+                                    <span
+                                      className={`text-[10px] px-1.5 py-0.2 rounded border font-semibold ${st.badge}`}
+                                    >
+                                      {prod.quantity} left
+                                    </span>
+                                  </div>
+                                  <div className="text-xs text-slate-700 truncate">{prod.name}</div>
+                                  <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                    <MapPin className="w-3 h-3 text-blue-500" />
+                                    {rack ? `${rack.name} — Shelf ${prod.shelfLevel}` : 'Unassigned'}
+                                  </div>
+                                </div>
+                                <span className="text-[10px] font-semibold text-blue-600 bg-blue-100 px-2 py-1 rounded shrink-0">
+                                  Locate
+                                </span>
                               </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Floating Legend */}
+                <div className="absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl shadow-md border border-slate-200 flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-700">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-emerald-500 inline-block" />
+                    In Stock
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-amber-500 inline-block" />
+                    Low Stock
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-red-500 inline-block" />
+                    Empty / Out
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-slate-700 inline-block" />
+                    Unassigned
+                  </span>
+                  {highlightedRackId && (
+                    <span className="flex items-center gap-1.5 text-blue-700 font-bold">
+                      <span className="w-3 h-3 rounded-sm bg-blue-500 animate-pulse inline-block" />
+                      Located Target
+                    </span>
+                  )}
+                </div>
+
+                {/* Transformed Floorplan Artboard */}
+                <div
+                  data-canvas-bg="true"
+                  style={{
+                    width: CANVAS_WIDTH,
+                    height: CANVAS_HEIGHT,
+                    transform: `translate(${mapPan.x}px, ${mapPan.y}px) scale(${mapZoom})`,
+                    transformOrigin: '0 0',
+                  }}
+                  className="bg-white shadow-2xl border-2 border-slate-300 relative transition-shadow"
+                >
+                  {/* Blueprint Grid Layer */}
+                  {showGrid && (
+                    <div
+                      data-canvas-bg="true"
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)',
+                        backgroundSize: '20px 20px',
+                      }}
+                    />
+                  )}
+
+                  {/* User Uploaded Reference Floorplan Image Layer */}
+                  {bgImage && bgConfig.visible && (
+                    <img
+                      src={bgImage}
+                      alt="Warehouse Reference Floorplan"
+                      draggable={false}
+                      style={{
+                        opacity: bgConfig.opacity,
+                        transform: `translate(${bgConfig.offsetX}px, ${bgConfig.offsetY}px) scale(${bgConfig.scale})`,
+                        transformOrigin: '0 0',
+                      }}
+                      className="absolute top-0 left-0 max-w-none pointer-events-none select-none"
+                    />
+                  )}
+
+                  {/* Render Zones first, then Aisles, then Racks on top */}
+                  {[...elements]
+                    .sort((a, b) => {
+                      const order = { zone: 1, aisle: 2, rack: 3 };
+                      return (order[a.type] || 0) - (order[b.type] || 0);
+                    })
+                    .map((el) => {
+                      const isSelected = selectedElementId === el.id;
+                      const isHighlighted = highlightedRackId === el.id;
+                      const rackInfo = el.type === 'rack' ? rackStatusMap[el.id] : null;
+
+                      // Determine rack visual fill & status stripe
+                      let statusStripeClass = 'bg-slate-500';
+                      if (rackInfo) {
+                        if (rackInfo.status === 'empty') statusStripeClass = 'bg-red-500';
+                        else if (rackInfo.status === 'low') statusStripeClass = 'bg-amber-400';
+                        else if (rackInfo.status === 'healthy') statusStripeClass = 'bg-emerald-500';
+                      }
+
+                      if (el.type === 'zone') {
+                        return (
+                          <div
+                            key={el.id}
+                            onMouseDown={(e) => handleElementMouseDown(e, el, 'move')}
+                            style={{
+                              left: el.x,
+                              top: el.y,
+                              width: el.width,
+                              height: el.height,
+                              backgroundColor: el.color || '#e0f2fe',
+                              borderColor: isSelected ? '#2563eb' : el.borderColor || '#0284c7',
+                            }}
+                            className={`absolute border-2 border-dashed rounded-lg flex items-center justify-center p-2 transition-shadow ${
+                              isSelected ? 'ring-2 ring-blue-500 z-10' : ''
+                            } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
+                          >
+                            <span className="text-xs font-extrabold tracking-widest text-slate-700/80 uppercase text-center">
+                              {el.name}
+                            </span>
+
+                            {isAdmin && editMode && isSelected && (
+                              <div
+                                onMouseDown={(e) => handleElementMouseDown(e, el, 'resize')}
+                                className="w-3.5 h-3.5 bg-blue-600 border-2 border-white rounded-full absolute -bottom-1.5 -right-1.5 cursor-nwse-resize shadow"
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+
+                      if (el.type === 'aisle') {
+                        const isVertical = el.height >= el.width;
+                        return (
+                          <div
+                            key={el.id}
+                            onMouseDown={(e) => handleElementMouseDown(e, el, 'move')}
+                            style={{
+                              left: el.x,
+                              top: el.y,
+                              width: el.width,
+                              height: el.height,
+                              backgroundColor: el.color || '#f1f5f9',
+                              borderColor: isSelected ? '#2563eb' : el.borderColor || '#cbd5e1',
+                            }}
+                            className={`absolute border rounded flex items-center justify-center ${
+                              isSelected ? 'ring-2 ring-blue-500 z-10' : ''
+                            } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
+                          >
+                            <span
+                              style={{
+                                writingMode: isVertical ? 'vertical-rl' : 'horizontal-tb',
+                              }}
+                              className="text-[11px] font-bold tracking-widest text-slate-400 uppercase"
+                            >
+                              {el.name}
+                            </span>
+
+                            {isAdmin && editMode && isSelected && (
+                              <div
+                                onMouseDown={(e) => handleElementMouseDown(e, el, 'resize')}
+                                className="w-3.5 h-3.5 bg-blue-600 border-2 border-white rounded-full absolute -bottom-1.5 -right-1.5 cursor-nwse-resize shadow"
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+
+                      // RACK ELEMENT
+                      return (
+                        <div
+                          key={el.id}
+                          onMouseDown={(e) => handleElementMouseDown(e, el, 'move')}
+                          style={{
+                            left: el.x,
+                            top: el.y,
+                            width: el.width,
+                            height: el.height,
+                            backgroundColor: el.color || '#1e293b',
+                          }}
+                          className={`absolute rounded-md shadow-md border-2 flex flex-col justify-between overflow-hidden transition-all ${
+                            isHighlighted
+                              ? 'border-blue-400 ring-4 ring-blue-500/60 animate-pulse z-20 scale-[1.03]'
+                              : isSelected
+                              ? 'border-sky-400 ring-2 ring-sky-400/50 z-20'
+                              : 'border-slate-700 hover:border-slate-400 z-10'
+                          } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
+                        >
+                          {/* Top Stock Health Bar */}
+                          <div className={`h-2 w-full ${statusStripeClass}`} />
+
+                          {/* Rack Label & Shelf Count */}
+                          <div className="px-1 py-1 text-center flex-1 flex flex-col items-center justify-center">
+                            <span className="text-[10px] font-extrabold text-white leading-tight tracking-tight break-words">
+                              {el.name}
+                            </span>
+                            <span className="text-[9px] text-slate-300 mt-0.5 font-mono">
+                              {el.shelvesCount || 4} Lvls
+                            </span>
+                            {rackInfo && rackInfo.count > 0 && (
+                              <span className="mt-1 text-[9px] bg-white/15 text-white px-1.5 py-0.2 rounded font-semibold">
+                                {rackInfo.count} SKU{rackInfo.count > 1 ? 's' : ''}
+                              </span>
                             )}
                           </div>
 
-                          {/* Racking Shelves Structure */}
-                          <div className="space-y-2">
-                            {isle.shelves.map((shelfName) => {
-                              const itemOnShelf = products.find(p => p.isle === isle.code && p.shelf && p.shelf.toUpperCase() === shelfName.toUpperCase());
-                              const isInspected = inspectedShelf && inspectedShelf.isleCode === isle.code && inspectedShelf.shelfName === shelfName;
-
-                              let shelfBg = 'bg-sky-900/60 border-sky-800 text-sky-200 hover:border-sky-400';
-                              let beamColor = 'bg-sky-700';
-                              if (itemOnShelf) {
-                                if (itemOnShelf.quantity === 0) {
-                                  shelfBg = 'bg-rose-950/40 border-rose-600/80 text-rose-200';
-                                  beamColor = 'bg-rose-600';
-                                } else if (itemOnShelf.quantity <= itemOnShelf.low_stock_threshold) {
-                                  shelfBg = 'bg-amber-950/40 border-amber-500/80 text-amber-200';
-                                  beamColor = 'bg-amber-500';
-                                } else {
-                                  shelfBg = 'bg-sky-900/90 border-sky-500/80 text-white';
-                                  beamColor = 'bg-sky-500';
-                                }
-                              }
-
-                              return (
-                                <button
-                                  key={shelfName}
-                                  onClick={() => setInspectedShelf({ isleCode: isle.code, shelfName })}
-                                  className={`w-full p-2.5 rounded-xl border-2 text-left transition flex items-center justify-between relative group shadow-sm ${shelfBg} ${isInspected ? 'ring-2 ring-sky-300 ring-offset-2 ring-offset-sky-950' : ''}`}
-                                >
-                                  {/* Industrial Steel Beam Indicator */}
-                                  <div className={`absolute left-0 top-0 bottom-0 w-1.5 rounded-l-lg ${beamColor}`} />
-                                  <div className="pl-2 space-y-0.5 flex-1 truncate">
-                                    <div className="flex items-center justify-between">
-                                      <span className="font-black text-xs tracking-wide">{shelfName}</span>
-                                      {itemOnShelf && (
-                                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-black/40 text-sky-200">
-                                          {itemOnShelf.quantity} {itemOnShelf.unit}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {itemOnShelf ? (
-                                      <div className="text-[11px] font-bold truncate text-sky-100">{itemOnShelf.sku}</div>
-                                    ) : (
-                                      <div className="text-[10px] text-sky-400 italic">Empty Racking Bin</div>
-                                    )}
-                                  </div>
-                                </button>
-                              );
-                            })}
+                          {/* Shelf Bay Visual Lines */}
+                          <div className="grid grid-cols-3 gap-px bg-slate-600/50 h-1.5">
+                            <div className="bg-slate-800" />
+                            <div className="bg-slate-800" />
+                            <div className="bg-slate-800" />
                           </div>
+
+                          {/* Resize Handle in Builder Mode */}
+                          {isAdmin && editMode && isSelected && (
+                            <div
+                              onMouseDown={(e) => handleElementMouseDown(e, el, 'resize')}
+                              className="w-3.5 h-3.5 bg-sky-400 border-2 border-slate-900 rounded-full absolute bottom-0.5 right-0.5 cursor-nwse-resize shadow z-30"
+                            />
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Shelf Inspection Drawer */}
-            {inspectedShelf && (
-              <div className="bg-white rounded-2xl border-2 border-sky-300 p-6 shadow-2xl space-y-4">
-                <div className="flex items-center justify-between border-b border-sky-100 pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center font-black text-sm shadow">
-                      {inspectedShelf.isleCode}
-                    </div>
-                    <div>
-                      <h4 className="font-black text-base text-slate-900">Racking Shelf Bin: {inspectedShelf.shelfName}</h4>
-                      <p className="text-xs text-sky-700">Industrial Bay {inspectedShelf.isleCode} • Multi-tier Beam</p>
-                    </div>
-                  </div>
-                  <button onClick={() => setInspectedShelf(null)} className="p-2 text-slate-400 hover:text-slate-700 rounded-lg">✕</button>
+                      );
+                    })}
                 </div>
+              </div>
 
-                {(() => {
-                  const productInBin = products.find(p => p.isle === inspectedShelf.isleCode && p.shelf && p.shelf.toUpperCase() === inspectedShelf.shelfName.toUpperCase());
-                  if (!productInBin) {
-                    return (
-                      <div className="py-8 text-center space-y-3">
-                        <Package className="w-10 h-10 text-sky-300 mx-auto" />
-                        <p className="text-sm font-bold text-slate-600">This racking bin is currently empty.</p>
-                        {permissions.canEdit && (
-                          <button
-                            onClick={() => setProductModalState({ open: true, product: { isle: inspectedShelf.isleCode, shelf: inspectedShelf.shelfName, quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 10 } })}
-                            className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition shadow"
-                          >
-                            + Assign Product to Racking Bin
-                          </button>
-                        )}
+              {/* Right Sidebar: Rack / Element Inspector & Shelf Manager */}
+              <aside className="w-full lg:w-96 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col h-80 lg:h-full shrink-0 z-20 shadow-lg">
+                {!selectedElement ? (
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-500">
+                    <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
+                      <Box className="w-6 h-6 text-slate-400" />
+                    </div>
+                    <h3 className="font-bold text-slate-800 text-sm mb-1">
+                      Select Any Rack or Zone
+                    </h3>
+                    <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
+                      Click any rack on the warehouse floorplan to inspect its vertical shelf levels, view stored SKUs, or report empty stock.
+                    </p>
+                    {isAdmin && (
+                      <div className="mt-4 p-3 rounded-xl bg-blue-50 border border-blue-100 text-left text-xs text-blue-800">
+                        <span className="font-bold block mb-0.5">Admin Tip:</span>
+                        Switch to <strong>Floor Builder</strong> above to drag, resize, add, or rename racks, aisles, and zones—or upload your own floorplan image!
                       </div>
-                    );
-                  }
-
-                  return (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-                      <div className="space-y-2">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-200">
-                          {productInBin.category}
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex-1 flex flex-col h-full overflow-hidden">
+                    {/* Inspector Header */}
+                    <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-100 px-2 py-0.5 rounded">
+                          {selectedElement.type}
                         </span>
-                        <h5 className="font-extrabold text-lg text-slate-900">{productInBin.name}</h5>
-                        <p className="text-xs text-sky-700 font-mono">SKU: {productInBin.sku}</p>
-                        <p className="text-xs text-slate-600">{productInBin.notes}</p>
+                        <h3 className="font-bold text-slate-900 text-base mt-1">
+                          {selectedElement.name}
+                        </h3>
                       </div>
-
-                      <div className="flex flex-col items-center justify-center bg-sky-50 p-4 rounded-2xl border border-sky-200 space-y-2">
-                        <div className="text-xs font-bold text-sky-800">Current Stock Quantity</div>
-                        <div className="text-3xl font-black text-sky-900">{productInBin.quantity} <span className="text-sm font-bold text-sky-700">{productInBin.unit}</span></div>
-                        
-                        {/* Role-based actions */}
-                        {permissions.canEdit ? (
-                          <div className="flex items-center gap-2 pt-2">
+                      <div className="flex items-center gap-1">
+                        {isAdmin && (
+                          <>
                             <button
-                              onClick={() => {
-                                setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: Math.max(0, p.quantity - 1) } : p));
-                                logActivity('Removed 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
-                              }}
-                              className="px-3 py-1.5 bg-white border border-sky-300 hover:bg-sky-100 text-sky-900 rounded-xl text-xs font-bold shadow-2xs"
+                              onClick={() => duplicateElement(selectedElement)}
+                              title="Duplicate Element"
+                              className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50"
                             >
-                              -1 Pick
+                              <Copy className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() => {
-                                setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, quantity: p.quantity + 1 } : p));
-                                logActivity('Added 1 unit via Map Inspector', productInBin.sku, productInBin.shelf);
-                              }}
-                              className="px-3 py-1.5 bg-white border border-sky-300 hover:bg-sky-100 text-sky-900 rounded-xl text-xs font-bold shadow-2xs"
+                              onClick={() => deleteElement(selectedElement.id)}
+                              title="Delete Element"
+                              className="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"
                             >
-                              +1 Restock
+                              <Trash2 className="w-4 h-4" />
                             </button>
-                            <button
-                              onClick={() => {
-                                setProducts(prev => prev.map(p => p.id === productInBin.id ? { ...p, isle: '', shelf: '', quantity: 0 } : p));
-                                logActivity('Removed product from racking shelf', productInBin.sku, inspectedShelf.shelfName);
-                                notify(`Removed ${productInBin.sku} from shelf ${inspectedShelf.shelfName}`);
-                                setInspectedShelf(null);
-                              }}
-                              className="px-3 py-1.5 bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 rounded-xl text-xs font-bold"
-                              title="Remove product from this rack bin"
-                            >
-                              Clear Bin 🗑️
-                            </button>
-                          </div>
-                        ) : (
-                          // Warehouse Staff Request No Stock Button
-                          <div className="pt-2">
-                            <button
-                              onClick={() => handleRequestNoStock(productInBin)}
-                              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow transition flex items-center gap-1.5"
-                            >
-                              <span>⚠️ Request Zero Stock</span>
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex flex-col gap-2.5">
-                        {permissions.canEdit && (
-                          <button
-                            onClick={() => setLabelPrintModal({ open: true, product: productInBin })}
-                            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-sky-950 hover:bg-sky-900 text-white rounded-xl text-xs font-bold transition shadow"
-                          >
-                            <Printer className="w-4 h-4 text-sky-300" />
-                            <span>Print Barcode Label</span>
-                          </button>
+                          </>
                         )}
                         <button
-                          onClick={() => {
-                            if (permissions.canEdit) {
-                              setProductModalState({ open: true, product: productInBin });
-                            } else {
-                              notify(`Location: Aisle ${productInBin.isle} • Shelf ${productInBin.shelf} | Quantity: ${productInBin.quantity} ${productInBin.unit}`, 'info');
-                            }
-                          }}
-                          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-sky-100 hover:bg-sky-200 text-sky-950 rounded-xl text-xs font-bold transition"
+                          onClick={() => setSelectedElementId(null)}
+                          className="p-2 rounded-lg text-slate-400 hover:text-slate-700"
                         >
-                          <span>{permissions.canEdit ? 'Edit Product Details' : 'View Item Info'}</span>
+                          <X className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
-                  );
-                })()}
-              </div>
-            )}
+
+                    {/* Inspector Body */}
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                      {/* Admin Properties Editor */}
+                      {isAdmin && (
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                          <div className="text-xs font-bold text-slate-700 flex items-center justify-between">
+                            <span>Properties & Dimensions</span>
+                            <span className="text-[10px] font-mono text-slate-400">
+                              X:{selectedElement.x} Y:{selectedElement.y}
+                            </span>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              Label / Name
+                            </label>
+                            <input
+                              type="text"
+                              value={selectedElement.name}
+                              onChange={(e) => updateSelectedElement({ name: e.target.value })}
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:border-blue-500"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2">
+                            <div>
+                              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                Width (px)
+                              </label>
+                              <input
+                                type="number"
+                                step="5"
+                                value={selectedElement.width}
+                                onChange={(e) =>
+                                  updateSelectedElement({ width: Math.max(30, Number(e.target.value)) })
+                                }
+                                className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                Height (px)
+                              </label>
+                              <input
+                                type="number"
+                                step="5"
+                                value={selectedElement.height}
+                                onChange={(e) =>
+                                  updateSelectedElement({ height: Math.max(30, Number(e.target.value)) })
+                                }
+                                className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs"
+                              />
+                            </div>
+                            {selectedElement.type === 'rack' ? (
+                              <div>
+                                <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                  Shelves
+                                </label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="10"
+                                  value={selectedElement.shelvesCount || 4}
+                                  onChange={(e) =>
+                                    updateSelectedElement({
+                                      shelvesCount: Math.max(1, Math.min(10, Number(e.target.value))),
+                                    })
+                                  }
+                                  className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs"
+                                />
+                              </div>
+                            ) : (
+                              <div>
+                                <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                  Color
+                                </label>
+                                <input
+                                  type="color"
+                                  value={selectedElement.color || '#e0f2fe'}
+                                  onChange={(e) => updateSelectedElement({ color: e.target.value })}
+                                  className="w-full h-7 p-0.5 bg-white border border-slate-300 rounded cursor-pointer"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Vertical Shelf Breakdown (For Racks) */}
+                      {selectedElement.type === 'rack' && (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                              Shelf Levels (Top → Bottom)
+                            </h4>
+                            {isAdmin && (
+                              <button
+                                onClick={() =>
+                                  setProductModal({
+                                    open: true,
+                                    mode: 'add',
+                                    product: null,
+                                    presetRackId: selectedElement.id,
+                                    presetShelf: 1,
+                                  })
+                                }
+                                className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                Assign Product
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Render Shelves from Top Level down to Level 1 */}
+                          {Array.from(
+                            { length: selectedElement.shelvesCount || 4 },
+                            (_, idx) => (selectedElement.shelvesCount || 4) - idx
+                          ).map((level) => {
+                            const shelfItems = inventory.filter(
+                              (i) => i.rackId === selectedElement.id && Number(i.shelfLevel) === level
+                            );
+
+                            return (
+                              <div
+                                key={level}
+                                className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm"
+                              >
+                                <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between">
+                                  <span className="text-xs font-bold text-slate-700">
+                                    Shelf Level {level}{' '}
+                                    <span className="text-[10px] font-normal text-slate-500">
+                                      {level === 1
+                                        ? '(Floor / Bottom)'
+                                        : level === (selectedElement.shelvesCount || 4)
+                                        ? '(Top)'
+                                        : ''}
+                                    </span>
+                                  </span>
+                                  {isAdmin && (
+                                    <button
+                                      onClick={() =>
+                                        setProductModal({
+                                          open: true,
+                                          mode: 'add',
+                                          product: null,
+                                          presetRackId: selectedElement.id,
+                                          presetShelf: level,
+                                        })
+                                      }
+                                      className="text-[11px] font-semibold text-blue-600 hover:underline flex items-center gap-0.5"
+                                    >
+                                      <Plus className="w-3 h-3" /> Add Item
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="p-2.5 space-y-2">
+                                  {shelfItems.length === 0 ? (
+                                    <div className="text-xs text-slate-400 italic py-1 text-center">
+                                      Empty shelf slot
+                                    </div>
+                                  ) : (
+                                    shelfItems.map((item) => {
+                                      const st = getStockStatus(item.quantity, item.minStock);
+                                      const isTargetProd = highlightedProductId === item.id;
+                                      const hasPendingReq = requests.some(
+                                        (r) => r.productId === item.id && r.status === 'pending'
+                                      );
+
+                                      return (
+                                        <div
+                                          key={item.id}
+                                          className={`p-2.5 rounded-lg border transition-all ${
+                                            isTargetProd
+                                              ? 'bg-blue-50 border-blue-400 ring-2 ring-blue-300'
+                                              : 'bg-slate-50/70 border-slate-200'
+                                          }`}
+                                        >
+                                          <div className="flex items-start justify-between gap-2">
+                                            <div>
+                                              <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span className="text-xs font-extrabold text-slate-900">
+                                                  {item.sku}
+                                                </span>
+                                                <span
+                                                  className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${st.badge}`}
+                                                >
+                                                  {item.quantity} units
+                                                </span>
+                                              </div>
+                                              <div className="text-xs text-slate-700 font-medium mt-0.5">
+                                                {item.name}
+                                              </div>
+                                              <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                                Bin: {item.binCode || `S${level}`}
+                                              </div>
+                                            </div>
+
+                                            {isAdmin && (
+                                              <button
+                                                onClick={() =>
+                                                  setProductModal({
+                                                    open: true,
+                                                    mode: 'edit',
+                                                    product: item,
+                                                  })
+                                                }
+                                                className="p-1 text-slate-400 hover:text-blue-600 rounded"
+                                                title="Edit Product"
+                                              >
+                                                <Edit3 className="w-3.5 h-3.5" />
+                                              </button>
+                                            )}
+                                          </div>
+
+                                          {/* Action Row inside Shelf Item */}
+                                          <div className="mt-2 pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                                            {isAdmin ? (
+                                              <div className="flex items-center gap-1">
+                                                <button
+                                                  onClick={() => handleQuickAdjustStock(item.id, -1)}
+                                                  className="w-6 h-6 rounded bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold"
+                                                >
+                                                  -
+                                                </button>
+                                                <button
+                                                  onClick={() => handleQuickAdjustStock(item.id, 1)}
+                                                  className="w-6 h-6 rounded bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold"
+                                                >
+                                                  +
+                                                </button>
+                                              </div>
+                                            ) : (
+                                              <span className="text-[10px] text-slate-500">
+                                                {st.label}
+                                              </span>
+                                            )}
+
+                                            {/* Report Empty / Request Depletion Button */}
+                                            {item.quantity > 0 ? (
+                                              hasPendingReq ? (
+                                                <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 px-2 py-1 rounded">
+                                                  Empty Report Pending
+                                                </span>
+                                              ) : (
+                                                <button
+                                                  onClick={() => openDepletionModal(item)}
+                                                  className="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-semibold flex items-center gap-1 transition-colors"
+                                                >
+                                                  <AlertTriangle className="w-3 h-3" />
+                                                  Request Empty Stock
+                                                </button>
+                                              )
+                                            ) : (
+                                              <span className="text-[10px] font-bold text-red-600 uppercase">
+                                                Shelf Empty (0)
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </aside>
+            </div>
           </div>
         )}
 
-        {/* ================================================================== */}
-        {/* TAB 2: INVENTORY & IMPORTED PRODUCTS CATALOG */}
-        {/* ================================================================== */}
+        {/* ----------------------------------------------------------------------
+            TAB 2: INVENTORY & STOCK TABLE
+        ---------------------------------------------------------------------- */}
         {activeTab === 'inventory' && (
-          <div className="bg-white rounded-2xl border border-sky-200 shadow-2xs overflow-hidden space-y-4">
-            <div className="p-4 sm:p-5 border-b border-sky-100 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3 flex-1 min-w-[280px]">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-sky-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search imported inventory by SKU, product name, barcode..."
-                    className="w-full pl-10 pr-9 py-2 text-sm bg-sky-50/50 border border-sky-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                  />
-                </div>
-                <select
-                  aria-label="Filter status"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="bg-sky-50 border border-sky-200 text-xs font-bold rounded-xl px-3 py-2 text-sky-900"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="HEALTHY">Healthy Stock</option>
-                  <option value="LOW">Low Stock</option>
-                  <option value="OUT">Out of Stock</option>
-                </select>
+          <div className="flex-1 flex flex-col h-full overflow-hidden">
+            <header className="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Warehouse Stock & SKUs</h2>
+                <p className="text-xs text-slate-500">
+                  Search items, locate exact rack/shelf positions on the map, or report empty bins.
+                </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                {permissions.canEdit && (
-                  <button
-                    onClick={() => setProductModalState({ open: true, product: { name: '', sku: '', barcode: Math.floor(100000000000 + Math.random() * 900000000000).toString(), category: 'Drinkware', isle: 'AA', shelf: 'AA-1', quantity: 50, maxCapacity: 100, unit: 'pcs', low_stock_threshold: 15, notes: '' } })}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition shadow"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add New SKU</span>
-                  </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {isAdmin && (
+                  <>
+                    <button
+                      onClick={exportInventoryCSV}
+                      className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Export CSV
+                    </button>
+                    <button
+                      onClick={() =>
+                        setProductModal({
+                          open: true,
+                          mode: 'add',
+                          product: null,
+                          presetRackId: racks[0]?.id || '',
+                          presetShelf: 1,
+                        })
+                      }
+                      className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add New Product
+                    </button>
+                  </>
                 )}
               </div>
+            </header>
+
+            {/* Filter Bar */}
+            <div className="bg-slate-50 border-b border-slate-200 px-6 py-3 flex flex-wrap items-center gap-3 shrink-0">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search by SKU, product name, barcode, bin, or rack..."
+                  className="w-full pl-9 pr-4 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500"
+              >
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat === 'ALL' ? 'All Categories' : cat}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-500"
+              >
+                <option value="ALL">All Stock Statuses</option>
+                <option value="IN_STOCK">In Stock</option>
+                <option value="LOW">Low Stock</option>
+                <option value="EMPTY">Empty (0 Stock)</option>
+              </select>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-sky-50 text-sky-900 font-extrabold uppercase border-b border-sky-200">
-                    <th className="p-3.5">Imported Product Name &amp; SKU</th>
-                    <th className="p-3.5">Category</th>
-                    <th className="p-3.5">Location</th>
-                    <th className="p-3.5">Quantity Left</th>
-                    <th className="p-3.5">Barcode</th>
-                    <th className="p-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-sky-100">
-                  {filteredProducts.map((p) => {
-                    const isLow = p.quantity > 0 && p.quantity <= p.low_stock_threshold;
-                    const isOut = p.quantity === 0;
-                    return (
-                      <tr key={p.id} className="hover:bg-sky-50/50 transition">
-                        <td className="p-3.5">
-                          <div className="font-extrabold text-slate-900 text-sm">{p.name}</div>
-                          <div className="text-sky-700 font-mono text-[11px]">{p.sku}</div>
-                        </td>
-                        <td className="p-3.5">
-                          <span className="px-2.5 py-1 rounded-full font-bold bg-sky-100 text-sky-800">{p.category}</span>
-                        </td>
-                        <td className="p-3.5 font-extrabold text-sky-900">
-                          {p.isle ? `${p.isle} · ${p.shelf}` : 'Unassigned'}
-                        </td>
-                        <td className="p-3.5">
-                          <div className="flex items-center gap-2">
-                            <span className={`font-black text-sm ${isOut ? 'text-rose-600' : isLow ? 'text-amber-600' : 'text-slate-900'}`}>
-                              {p.quantity} {p.unit}
-                            </span>
-                            {isOut && <span className="px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded text-[10px] font-bold">OUT</span>}
-                            {isLow && !isOut && <span className="px-1.5 py-0.5 bg-amber-100 text-amber-700 rounded text-[10px] font-bold">LOW</span>}
-                          </div>
-                        </td>
-                        <td className="p-3.5 font-mono text-sky-800">{p.barcode || 'N/A'}</td>
-                        <td className="p-3.5 text-right space-x-2">
-                          {permissions.canEdit ? (
-                            <>
-                              <button
-                                onClick={() => setLabelPrintModal({ open: true, product: p })}
-                                className="px-2.5 py-1.5 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg font-bold transition"
-                                title="Print Barcode Label"
-                              >
-                                <Printer className="w-3.5 h-3.5 inline" />
-                              </button>
-                              <button
-                                onClick={() => setProductModalState({ open: true, product: p })}
-                                className="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-900 rounded-lg font-bold transition"
-                              >
-                                Edit
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              onClick={() => handleRequestNoStock(p)}
-                              className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold transition text-[11px]"
-                            >
-                              Request Zero Stock
-                            </button>
-                          )}
-                        </td>
+            {/* Table Container */}
+            <div className="flex-1 overflow-auto p-4 sm:p-6">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <th className="py-3.5 px-4">SKU / Barcode</th>
+                        <th className="py-3.5 px-4">Product Name</th>
+                        <th className="py-3.5 px-4">Category</th>
+                        <th className="py-3.5 px-4">Map Location</th>
+                        <th className="py-3.5 px-4">Quantity</th>
+                        <th className="py-3.5 px-4">Status</th>
+                        <th className="py-3.5 px-4 text-right">Actions</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {filteredInventory.length === 0 ? (
+                        <tr>
+                          <td colSpan="7" className="py-12 text-center text-slate-400">
+                            No inventory items match your search filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredInventory.map((item) => {
+                          const rack = elements.find((e) => e.id === item.rackId);
+                          const st = getStockStatus(item.quantity, item.minStock);
+                          const hasPending = requests.some(
+                            (r) => r.productId === item.id && r.status === 'pending'
+                          );
+
+                          return (
+                            <tr key={item.id} className="hover:bg-slate-50/90 transition-colors">
+                              <td className="py-3 px-4">
+                                <div className="font-bold text-slate-900">{item.sku}</div>
+                                {item.barcode && (
+                                  <div className="text-[10px] font-mono text-slate-400">
+                                    {item.barcode}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-3 px-4 font-medium text-slate-800 max-w-xs">
+                                {item.name}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
+                                  {item.category}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4">
+                                {rack ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-bold text-blue-700">{rack.name}</span>
+                                    <span className="text-slate-400">•</span>
+                                    <span className="text-slate-600 font-medium">
+                                      Shelf {item.shelfLevel}
+                                    </span>
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                      ({item.binCode})
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400 italic">Unassigned</span>
+                                )}
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="flex items-center gap-1.5">
+                                  {isAdmin && (
+                                    <button
+                                      onClick={() => handleQuickAdjustStock(item.id, -1)}
+                                      className="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold text-slate-700"
+                                    >
+                                      -
+                                    </button>
+                                  )}
+                                  <span className="font-mono font-bold text-sm w-10 text-center">
+                                    {item.quantity}
+                                  </span>
+                                  {isAdmin && (
+                                    <button
+                                      onClick={() => handleQuickAdjustStock(item.id, 1)}
+                                      className="w-6 h-6 rounded bg-slate-100 hover:bg-slate-200 font-bold text-slate-700"
+                                    >
+                                      +
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.badge}`}
+                                >
+                                  {st.label}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => locateProductOnMap(item)}
+                                    className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold flex items-center gap-1 transition-colors"
+                                    title="Show on Warehouse Map"
+                                  >
+                                    <MapPin className="w-3.5 h-3.5" />
+                                    Find on Map
+                                  </button>
+
+                                  {item.quantity > 0 && !hasPending && (
+                                    <button
+                                      onClick={() => openDepletionModal(item)}
+                                      className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold flex items-center gap-1 transition-colors"
+                                      title="Report Empty Shelf"
+                                    >
+                                      <AlertTriangle className="w-3.5 h-3.5" />
+                                      Report Empty
+                                    </button>
+                                  )}
+
+                                  {hasPending && (
+                                    <span className="px-2 py-1 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                                      Pending Empty
+                                    </span>
+                                  )}
+
+                                  {isAdmin && (
+                                    <>
+                                      <button
+                                        onClick={() =>
+                                          setProductModal({
+                                            open: true,
+                                            mode: 'edit',
+                                            product: item,
+                                          })
+                                        }
+                                        className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100"
+                                        title="Edit"
+                                      >
+                                        <Edit3 className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteProduct(item)}
+                                        className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50"
+                                        title="Delete"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         )}
 
-        {/* ================================================================== */}
-        {/* TAB 3: NOTIFICATIONS & REQUESTS */}
-        {/* ================================================================== */}
+        {/* ----------------------------------------------------------------------
+            TAB 3: STOCK DEPLETION REQUESTS (USER REPORTS & ADMIN APPROVALS)
+        ---------------------------------------------------------------------- */}
         {activeTab === 'requests' && (
-          <div className="bg-white rounded-2xl border border-sky-200 p-6 shadow-2xs space-y-6">
-            <div className="flex items-center justify-between border-b border-sky-100 pb-4">
+          <div className="flex-1 flex flex-col h-full overflow-hidden">
+            <header className="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
               <div>
-                <h3 className="font-extrabold text-lg text-slate-900">Staff Notifications &amp; Zero Stock Requests</h3>
-                <p className="text-xs text-sky-700">Review requests submitted by warehouse staff. Accepting a request instantly zeroes out the stock and clears the rack location.</p>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Empty Stock & Depletion Requests
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {isAdmin
+                    ? 'Review floor staff reports. Approving automatically sets product quantity to 0 and marks the shelf empty.'
+                    : 'Track your submitted empty-shelf reports awaiting Admin verification.'}
+                </p>
               </div>
-              <span className="px-3 py-1 bg-sky-100 text-sky-900 border border-sky-200 rounded-full text-xs font-extrabold">
-                {requests.length} Total Tickets
-              </span>
-            </div>
+            </header>
 
-            <div className="space-y-3">
+            <div className="flex-1 overflow-auto p-4 sm:p-6 space-y-4">
               {requests.length === 0 ? (
-                <div className="py-12 text-center text-sky-400 text-xs font-semibold">No pending notifications or requests.</div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+                  <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
+                  <p className="font-bold text-slate-800">No depletion requests</p>
+                  <p className="text-xs mt-1">All shelves are up to date.</p>
+                </div>
               ) : (
-                requests.map(req => (
-                  <div key={req.id} className="bg-sky-50/60 border border-sky-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${req.status === 'PENDING' ? 'bg-amber-100 text-amber-800' : req.status === 'ACCEPTED' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-200 text-sky-900'}`}>
+                requests.map((req) => (
+                  <div
+                    key={req.id}
+                    className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                      req.status === 'pending'
+                        ? 'border-amber-300 bg-amber-50/20'
+                        : 'border-slate-200 opacity-85'
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
+                            req.status === 'pending'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                              : req.status === 'approved'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : 'bg-slate-200 text-slate-700'
+                          }`}
+                        >
                           {req.status}
                         </span>
-                        <span className="font-extrabold text-sm text-slate-900">{req.productName}</span>
+                        <span className="font-extrabold text-sm text-slate-900">{req.sku}</span>
+                        <span className="text-slate-400">•</span>
+                        <span className="text-xs font-bold text-blue-700 flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5" />
+                          {req.rackName} (Shelf {req.shelfLevel})
+                        </span>
                       </div>
-                      <div className="text-xs text-sky-700 font-mono">
-                        SKU: {req.sku} | Shelf: {req.shelf} | Requested by: <strong>{req.requestedBy}</strong> at {req.date}
+
+                      <div className="text-sm font-semibold text-slate-800">{req.productName}</div>
+
+                      <div className="text-xs text-slate-600 bg-slate-100 px-3 py-2 rounded-lg border border-slate-200/80">
+                        <span className="font-semibold">Note:</span> "{req.note}"
+                      </div>
+
+                      <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-3 pt-1">
+                        <span>Reported by: {req.requestedBy}</span>
+                        <span>System Qty at Report: {req.currentQty}</span>
+                        <span>{new Date(req.timestamp).toLocaleString()}</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {req.status === 'PENDING' && permissions.canEdit ? (
+                    {/* Action Controls */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => {
+                          const prod = inventory.find((p) => p.id === req.productId);
+                          if (prod) locateProductOnMap(prod);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        Inspect Shelf
+                      </button>
+
+                      {isAdmin && req.status === 'pending' && (
                         <>
                           <button
-                            onClick={() => handleAcceptRequest(req.id)}
-                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow"
+                            onClick={() => handleApproveRequest(req)}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
                           >
-                            Accept &amp; Zero Stock ✔️
+                            <Check className="w-4 h-4" />
+                            Approve (Set Qty 0)
                           </button>
                           <button
-                            onClick={() => handleRejectRequest(req.id)}
-                            className="px-4 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl text-xs font-bold transition"
+                            onClick={() => handleRejectRequest(req)}
+                            className="px-3 py-2 rounded-xl bg-white hover:bg-red-50 text-red-600 border border-red-200 text-xs font-semibold flex items-center gap-1"
                           >
-                            Reject ✕
+                            <X className="w-4 h-4" />
+                            Reject
                           </button>
                         </>
-                      ) : (
-                        <span className="text-xs font-bold text-sky-700">{req.status}</span>
                       )}
                     </div>
                   </div>
@@ -1085,352 +2902,344 @@ export default function App() {
           </div>
         )}
 
-        {/* ================================================================== */}
-        {/* TAB 4: SETTINGS & SETUP (RACKS, USERS, CUSTOMIZATION) */}
-        {/* ================================================================== */}
-        {activeTab === 'settings' && (
-          <div className="space-y-6">
-            {/* Add Aisles / Racks */}
-            <div className="bg-white rounded-2xl border border-sky-200 p-6 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Settings className="w-5 h-5 text-sky-600" />
-                <span>Configure Warehouse Racks &amp; Aisles</span>
-              </h3>
-              <p className="text-xs text-sky-700">Add new rows and racking bays with custom shelf counts to expand your interactive floor plan.</p>
-              
-              <form onSubmit={handleAddIsle} className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-2">
-                <div>
-                  <label className="text-xs font-bold text-sky-900 block mb-1">Rack Code (e.g. D)</label>
+        {/* ----------------------------------------------------------------------
+            TAB 4: CSV BULK IMPORT / EXPORT (ADMIN ONLY)
+        ---------------------------------------------------------------------- */}
+        {activeTab === 'import' && isAdmin && (
+          <div className="flex-1 overflow-auto p-4 sm:p-8">
+            <div className="max-w-3xl mx-auto space-y-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Bulk CSV Inventory Sync</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Upload a CSV spreadsheet to bulk-create products, update stock counts, and assign items directly to warehouse racks and shelf levels.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Upload Card */}
+                <div className="bg-white rounded-2xl border-2 border-dashed border-blue-300 p-6 flex flex-col items-center justify-center text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
+                    <Upload className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-sm">Upload Product CSV</h3>
+                  <p className="text-xs text-slate-500 mt-1 mb-4">
+                    Existing SKUs will be updated automatically; new SKUs will be added to their mapped racks.
+                  </p>
                   <input
-                    type="text"
-                    value={newIsleCode}
-                    onChange={(e) => setNewIsleCode(e.target.value)}
-                    placeholder="e.g. D"
-                    required
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl text-xs font-bold"
+                    ref={csvFileInputRef}
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={handleCSVUpload}
+                    className="hidden"
                   />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-sky-900 block mb-1">Display Name</label>
-                  <input
-                    type="text"
-                    value={newIsleName}
-                    onChange={(e) => setNewIsleName(e.target.value)}
-                    placeholder="e.g. Row D"
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl text-xs font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-sky-900 block mb-1">Shelves Count</label>
-                  <input
-                    type="number"
-                    value={newIsleCount}
-                    onChange={(e) => setNewIsleCount(e.target.value)}
-                    min={2}
-                    max={16}
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl text-xs font-bold"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <button type="submit" className="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow transition">
-                    + Create Racking Bay
+                  <button
+                    onClick={() => csvFileInputRef.current?.click()}
+                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-2"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" />
+                    Select .CSV File
                   </button>
                 </div>
-              </form>
-            </div>
 
-            {/* Users & Permissions Management */}
-            <div className="bg-white rounded-2xl border border-sky-200 p-6 shadow-2xs space-y-4">
-              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Shield className="w-5 h-5 text-sky-600" />
-                <span>User Roles &amp; Permissions</span>
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                {users.map(u => (
-                  <div key={u.id} className="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-sm text-slate-900">{u.name}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-200 text-sky-900">{u.role}</span>
-                    </div>
-                    <p className="text-xs text-sky-700">{u.title}</p>
+                {/* Template & Export Card */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                      <Info className="w-4 h-4 text-blue-600" />
+                      CSV Format & Templates
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                      Include columns: <code className="bg-slate-100 px-1 rounded">SKU</code>,{' '}
+                      <code className="bg-slate-100 px-1 rounded">Name</code>,{' '}
+                      <code className="bg-slate-100 px-1 rounded">Category</code>,{' '}
+                      <code className="bg-slate-100 px-1 rounded">Quantity</code>,{' '}
+                      <code className="bg-slate-100 px-1 rounded">Rack</code> (e.g. RACK A-01), and{' '}
+                      <code className="bg-slate-100 px-1 rounded">ShelfLevel</code>.
+                    </p>
                   </div>
-                ))}
+
+                  <div className="space-y-2.5 mt-5">
+                    <button
+                      onClick={downloadSampleCSV}
+                      className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold flex items-center justify-center gap-2"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download Sample CSV Template
+                    </button>
+                    <button
+                      onClick={exportInventoryCSV}
+                      className="w-full py-2 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center gap-2"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Export Current Warehouse Stock
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         )}
-
       </main>
 
-      {/* ================================================================== */}
-      {/* MODAL: EDIT RACK NAME / SHELVES */}
-      {/* ================================================================== */}
-      {editRackModal.open && editRackModal.isle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-sky-100 pb-3">
-              <h3 className="font-extrabold text-base text-slate-900">Edit Rack Bay {editRackModal.isle.code}</h3>
-              <button onClick={() => setEditRackModal({ open: false, isle: null })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
-            </div>
+      {/* ========================================================================
+          MODAL: ADD / EDIT PRODUCT (ADMIN)
+      ======================================================================== */}
+      {productModal.open && isAdmin && (
+        <ProductFormModal
+          mode={productModal.mode}
+          product={productModal.product}
+          presetRackId={productModal.presetRackId}
+          presetShelf={productModal.presetShelf}
+          racks={racks}
+          onClose={() =>
+            setProductModal({ open: false, mode: 'add', product: null, presetRackId: '', presetShelf: 1 })
+          }
+          onSave={handleSaveProduct}
+        />
+      )}
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-bold text-sky-900 block mb-1">Rack Display Name</label>
-                <input
-                  type="text"
-                  id="edit-rack-name"
-                  defaultValue={editRackModal.isle.name}
-                  className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                />
+      {/* ========================================================================
+          MODAL: REQUEST EMPTY STOCK / DEPLETION REPORT (ALL USERS)
+      ======================================================================== */}
+      {depletionModal.open && depletionModal.product && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-red-50 border-b border-red-100 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-red-800 font-bold text-sm">
+                <AlertTriangle className="w-5 h-5 text-red-600" />
+                <span>Report Empty Shelf / Stock Depletion</span>
               </div>
-              <div>
-                <label className="font-bold text-sky-900 block mb-1">Number of Shelves</label>
-                <input
-                  type="number"
-                  id="edit-rack-shelves"
-                  defaultValue={editRackModal.isle.shelves.length}
-                  min={2}
-                  max={16}
-                  className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-sky-100">
-              <button onClick={() => setEditRackModal({ open: false, isle: null })} className="px-4 py-2 bg-sky-100 text-sky-900 rounded-xl text-xs font-bold">Cancel</button>
               <button
-                onClick={() => {
-                  const newName = document.getElementById('edit-rack-name').value;
-                  const newShelfCount = Number(document.getElementById('edit-rack-shelves').value) || 8;
-                  const targetCode = editRackModal.isle.code;
-
-                  setIsles(prev => prev.map(i => {
-                    if (i.id === editRackModal.isle.id) {
-                      return {
-                        ...i,
-                        name: newName,
-                        shelves: buildShelves(targetCode, newShelfCount)
-                      };
-                    }
-                    return i;
-                  }));
-                  logActivity(`Updated Rack Bay ${targetCode}`, 'SYSTEM', targetCode);
-                  notify(`Successfully updated Rack ${targetCode}`);
-                  setEditRackModal({ open: false, isle: null });
-                }}
-                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow"
+                onClick={() => setDepletionModal({ open: false, product: null, note: '' })}
+                className="text-slate-400 hover:text-slate-700"
               >
-                Save Rack Changes 💾
+                <X className="w-4 h-4" />
               </button>
             </div>
+
+            <form onSubmit={submitDepletionRequest} className="p-5 space-y-4">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <div className="font-bold text-slate-900">{depletionModal.product.sku}</div>
+                <div className="text-slate-700">{depletionModal.product.name}</div>
+                <div className="text-slate-500">
+                  Location:{' '}
+                  <strong>
+                    {elements.find((e) => e.id === depletionModal.product.rackId)?.name || 'Unassigned'}
+                  </strong>{' '}
+                  • Shelf {depletionModal.product.shelfLevel} (System Qty: {depletionModal.product.quantity})
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Floor Note (Optional)
+                </label>
+                <textarea
+                  rows="3"
+                  value={depletionModal.note}
+                  onChange={(e) => setDepletionModal((p) => ({ ...p, note: e.target.value }))}
+                  placeholder="e.g., Last box picked for order #4920, shelf bin is completely empty."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-red-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDepletionModal({ open: false, product: null, note: '' })}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-sm"
+                >
+                  Submit Empty Stock Request
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
+    </div>
+  );
+}
 
-      {/* ================================================================== */}
-      {/* MODAL: EDIT / CREATE PRODUCT */}
-      {/* ================================================================== */}
-      {productModalState.open && productModalState.product && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-sky-100 pb-3">
-              <h3 className="font-extrabold text-base text-slate-900">
-                {productModalState.product.id ? 'Edit Product Details' : 'Assign Product to Shelf'}
-              </h3>
-              <button onClick={() => setProductModalState({ open: false, product: null })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
+// ============================================================================
+// SUB-COMPONENT: PRODUCT ADD / EDIT MODAL
+// ============================================================================
+
+function ProductFormModal({ mode, product, presetRackId, presetShelf, racks, onClose, onSave }) {
+  const [formData, setFormData] = useState({
+    sku: product?.sku || '',
+    name: product?.name || '',
+    category: product?.category || 'Drinkware',
+    barcode: product?.barcode || '',
+    quantity: product?.quantity ?? 50,
+    minStock: product?.minStock ?? 15,
+    rackId: product?.rackId || presetRackId || (racks[0]?.id ?? ''),
+    shelfLevel: product?.shelfLevel || presetShelf || 1,
+    binCode: product?.binCode || '',
+  });
+
+  const selectedRack = racks.find((r) => r.id === formData.rackId);
+  const maxShelves = selectedRack?.shelvesCount || 4;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!formData.sku.trim() || !formData.name.trim()) return;
+    onSave(formData);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+        <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h3 className="font-bold text-slate-900 text-sm">
+            {mode === 'add' ? 'Assign / Add Product to Rack' : `Edit Product: ${product?.sku}`}
+          </h3>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">SKU Code *</label>
+              <input
+                type="text"
+                required
+                value={formData.sku}
+                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
+                placeholder="e.g., SUB-1050"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+              />
             </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-bold text-sky-900 block mb-1">Product Name</label>
-                <input
-                  type="text"
-                  value={productModalState.product.name || ''}
-                  onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, name: e.target.value } })}
-                  className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-sky-900 block mb-1">SKU Code</label>
-                  <input
-                    type="text"
-                    value={productModalState.product.sku || ''}
-                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, sku: e.target.value } })}
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-sky-900 block mb-1">Category</label>
-                  <input
-                    type="text"
-                    value={productModalState.product.category || ''}
-                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, category: e.target.value } })}
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-sky-900 block mb-1">Aisle</label>
-                  <input
-                    type="text"
-                    value={productModalState.product.isle || ''}
-                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, isle: e.target.value } })}
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-sky-900 block mb-1">Shelf / Bin</label>
-                  <input
-                    type="text"
-                    value={productModalState.product.shelf || ''}
-                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, shelf: e.target.value } })}
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-bold text-sky-900 block mb-1">Quantity Left</label>
-                  <input
-                    type="number"
-                    value={productModalState.product.quantity ?? 0}
-                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, quantity: Number(e.target.value) } })}
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="font-bold text-sky-900 block mb-1">Low Stock Threshold</label>
-                  <input
-                    type="number"
-                    value={productModalState.product.low_stock_threshold ?? 15}
-                    onChange={(e) => setProductModalState({ ...productModalState, product: { ...productModalState.product, low_stock_threshold: Number(e.target.value) } })}
-                    className="w-full p-2.5 bg-sky-50 border border-sky-200 rounded-xl font-bold"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-sky-100">
-              <button onClick={() => setProductModalState({ open: false, product: null })} className="px-4 py-2 bg-sky-100 text-sky-900 rounded-xl text-xs font-bold">Cancel</button>
-              <button
-                onClick={() => {
-                  const p = productModalState.product;
-                  if (!p.id) {
-                    const newP = { ...p, id: `p-${Date.now()}` };
-                    setProducts(prev => [newP, ...prev]);
-                    logActivity('Created new product', newP.sku, newP.shelf);
-                    notify(`Created ${newP.name}`);
-                  } else {
-                    setProducts(prev => prev.map(item => item.id === p.id ? p : item));
-                    logActivity('Updated product details', p.sku, p.shelf);
-                    notify(`Updated ${p.name}`);
-                  }
-                  setProductModalState({ open: false, product: null });
-                }}
-                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow"
-              >
-                Save Product 💾
-              </button>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Barcode / UPC</label>
+              <input
+                type="text"
+                value={formData.barcode}
+                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
+                placeholder="e.g., 89012345678"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+              />
             </div>
           </div>
-        </div>
-      )}
 
-      {/* ================================================================== */}
-      {/* MODAL: PRINT BARCODE LABEL */}
-      {/* ================================================================== */}
-      {labelPrintModal.open && labelPrintModal.product && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-6">
-            <div className="flex items-center justify-between border-b border-sky-100 pb-3">
-              <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                <Printer className="w-5 h-5 text-sky-600" />
-                <span>Thermal Barcode Label (4x2 in)</span>
-              </h3>
-              <button onClick={() => setLabelPrintModal({ open: false, product: null })} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
-            </div>
-
-            <div id="printable-label" className="flex flex-col items-center justify-center p-6 bg-sky-50/50 border-2 border-dashed border-sky-300 rounded-2xl space-y-3">
-              <div className="text-xs font-extrabold uppercase text-sky-800 tracking-wider">RackFlow WMS • Bin {labelPrintModal.product.isle}·{labelPrintModal.product.shelf}</div>
-              <div className="font-black text-lg text-slate-900 text-center">{labelPrintModal.product.name}</div>
-              <BarcodeSvg value={labelPrintModal.product.barcode || labelPrintModal.product.sku} width={260} height={80} />
-              <div className="flex items-center justify-between w-full text-xs font-mono text-sky-900 pt-2 border-t border-sky-200">
-                <span>SKU: {labelPrintModal.product.sku}</span>
-                <span>Category: {labelPrintModal.product.category}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                onClick={() => setLabelPrintModal({ open: false, product: null })}
-                className="px-4 py-2 bg-sky-100 text-sky-900 rounded-xl text-xs font-bold"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => window.print()}
-                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-2"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Print Thermal Label</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================================================================== */}
-      {/* MODAL: CSV IMPORT */}
-      {/* ================================================================== */}
-      {csvImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-sky-100 pb-3">
-              <h3 className="font-extrabold text-base text-slate-900">Import Inventory via CSV</h3>
-              <button onClick={() => setCsvImportModal(false)} className="p-2 text-slate-400 hover:text-slate-700">✕</button>
-            </div>
-            <p className="text-xs text-sky-700">Paste CSV data below with headers (Name, SKU, Barcode, Category, Aisle, Shelf, Quantity, MaxCapacity, Unit, LowStockThreshold, Notes):</p>
-            <textarea
-              rows={6}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder="Name,SKU,Barcode,Category,Aisle,Shelf,Quantity,MaxCapacity,Unit,LowStockThreshold,Notes..."
-              className="w-full p-3 font-mono text-xs bg-sky-50/50 border border-sky-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Product Name *</label>
+            <input
+              type="text"
+              required
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="e.g., 11oz White Sublimation Mug (Case of 36)"
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
             />
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button onClick={() => setCsvImportModal(false)} className="px-4 py-2 bg-sky-100 text-sky-900 rounded-xl text-xs font-bold">Cancel</button>
-              <button onClick={handleImportCSV} className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow">
-                Import CSV Data
-              </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Category</label>
+              <input
+                type="text"
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Stock Quantity</label>
+              <input
+                type="number"
+                min="0"
+                value={formData.quantity}
+                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Low Stock Alert</label>
+              <input
+                type="number"
+                min="0"
+                value={formData.minStock}
+                onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+              />
             </div>
           </div>
-        </div>
-      )}
 
-      {/* ================================================================== */}
-      {/* GLOBAL PRINT CSS STYLING FOR THERMAL LABELS */}
-      {/* ================================================================== */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #printable-label, #printable-label * {
-            visibility: visible;
-          }
-          #printable-label {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            border: none !important;
-            background: white !important;
-          }
-        }
-      `}</style>
+          <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 space-y-3">
+            <div className="font-bold text-blue-900 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-blue-600" />
+              <span>Warehouse Map Assignment</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Target Rack</label>
+                <select
+                  value={formData.rackId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, rackId: e.target.value, shelfLevel: 1 })
+                  }
+                  className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+                >
+                  <option value="">-- Unassigned --</option>
+                  {racks.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Shelf Level</label>
+                <select
+                  value={formData.shelfLevel}
+                  onChange={(e) => setFormData({ ...formData, shelfLevel: Number(e.target.value) })}
+                  className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+                >
+                  {Array.from({ length: maxShelves }, (_, i) => i + 1).map((lvl) => (
+                    <option key={lvl} value={lvl}>
+                      Level {lvl} {lvl === 1 ? '(Bottom)' : lvl === maxShelves ? '(Top)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Bin Label</label>
+                <input
+                  type="text"
+                  value={formData.binCode}
+                  onChange={(e) => setFormData({ ...formData, binCode: e.target.value })}
+                  placeholder="Auto-generated"
+                  className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+          </div>
 
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold shadow-sm"
+            >
+              {mode === 'add' ? 'Save Product' : 'Update Product'}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
