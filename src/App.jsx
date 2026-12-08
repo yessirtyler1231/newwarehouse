@@ -555,11 +555,58 @@ const STORAGE_KEYS = {
   BG_IMAGE: 'ws_v2_bg_image',
   BG_CONFIG: 'ws_v2_bg_config',
   STAFF_CREDS: 'ws_v2_staff_creds',
+  SESSION_USER: 'ws_v2_session_user',
 };
 
 const CANVAS_WIDTH = 1120;
 const CANVAS_HEIGHT = 720;
 const GRID_SIZE = 10;
+
+// ============================================================================
+// ERROR BOUNDARY (PREVENTS BLANK SCREEN CRASHES)
+// ============================================================================
+
+class WorkspaceErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'An unexpected rendering error occurred.',
+    };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('Warehouse Stocking render error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 shadow-lg p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <h2 className="text-base font-bold text-slate-900">Display Recovery Triggered</h2>
+            <p className="text-xs text-slate-500">{this.state.errorMessage}</p>
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+            >
+              Reload View
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // ============================================================================
 // UTILITY FUNCTIONS
@@ -628,8 +675,23 @@ const parseCSV = (text) => {
 // ============================================================================
 
 export default function App() {
-  // Authentication & Credentials State
-  const [user, setUser] = useState(null); // { username, displayName, role: 'admin' | 'user' }
+  return (
+    <WorkspaceErrorBoundary>
+      <WarehouseStockingApp />
+    </WorkspaceErrorBoundary>
+  );
+}
+
+function WarehouseStockingApp() {
+  // Authentication & Credentials State (Persisted Across Page Refreshes)
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.SESSION_USER);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  }); // { username, displayName, role: 'admin' | 'user' }
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -742,6 +804,11 @@ export default function App() {
     presetRackId: '',
     presetShelf: 1,
   });
+  const [shelfAssignModal, setShelfAssignModal] = useState({
+    open: false,
+    rackId: '',
+    shelfLevel: 1,
+  });
   const [depletionModal, setDepletionModal] = useState({ open: false, product: null, note: '' });
 
   // Staff Credentials Form State (Admin Access Tab)
@@ -757,6 +824,18 @@ export default function App() {
   // ============================================================================
   // PERSISTENCE EFFECTS (LOCAL STORAGE)
   // ============================================================================
+
+  useEffect(() => {
+    try {
+      if (user) {
+        localStorage.setItem(STORAGE_KEYS.SESSION_USER, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, [user]);
 
   useEffect(() => {
     try {
@@ -1404,6 +1483,55 @@ export default function App() {
       prev.map((p) =>
         p.id === prodId ? { ...p, quantity: Math.max(0, Number(p.quantity) + delta) } : p
       )
+    );
+  };
+
+  const handleRemoveProductFromShelf = (prod) => {
+    if (!isAdmin || !prod) return;
+    setInventory((prev) =>
+      prev.map((item) =>
+        item.id === prod.id
+          ? {
+              ...item,
+              rackId: '',
+              shelfLevel: 1,
+              binCode: 'UNASSIGNED',
+            }
+          : item
+      )
+    );
+    showToast(`Removed ${prod.sku} from shelf`);
+  };
+
+  const handleConfirmMultiShelfAssign = (selectedProductIds, rackId, shelfLevel) => {
+    if (!isAdmin || !rackId || !Array.isArray(selectedProductIds) || selectedProductIds.length === 0) {
+      setShelfAssignModal({ open: false, rackId: '', shelfLevel: 1 });
+      return;
+    }
+
+    const rack = elements.find((e) => e.id === rackId);
+    const rackPrefix = rack
+      ? rack.name.replace(/^RACK\s*/i, '').replace(/\s+/g, '')
+      : 'RACK';
+    const nextLevel = Number(shelfLevel) || 1;
+
+    setInventory((prev) =>
+      prev.map((item) => {
+        if (!selectedProductIds.includes(item.id)) return item;
+        return {
+          ...item,
+          rackId,
+          shelfLevel: nextLevel,
+          binCode: `${rackPrefix}-S${nextLevel}`,
+        };
+      })
+    );
+
+    setShelfAssignModal({ open: false, rackId: '', shelfLevel: 1 });
+    showToast(
+      `Assigned ${selectedProductIds.length} product${
+        selectedProductIds.length > 1 ? 's' : ''
+      } to ${rack?.name || 'Rack'} • Level ${nextLevel}`
     );
   };
 
@@ -3041,12 +3169,10 @@ export default function App() {
                                   {isAdmin && (
                                     <button
                                       onClick={() =>
-                                        setProductModal({
+                                        setShelfAssignModal({
                                           open: true,
-                                          mode: 'add',
-                                          product: null,
-                                          presetRackId: selectedElement.id,
-                                          presetShelf: level,
+                                          rackId: selectedElement.id,
+                                          shelfLevel: level,
                                         })
                                       }
                                       className="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-0.5 shrink-0"
@@ -3099,19 +3225,28 @@ export default function App() {
                                             </div>
 
                                             {isAdmin && (
-                                              <button
-                                                onClick={() =>
-                                                  setProductModal({
-                                                    open: true,
-                                                    mode: 'edit',
-                                                    product: item,
-                                                  })
-                                                }
-                                                className="p-1 text-slate-400 hover:text-indigo-600 rounded"
-                                                title="Edit Item"
-                                              >
-                                                <Edit3 className="w-3.5 h-3.5" />
-                                              </button>
+                                              <div className="flex items-center gap-1 shrink-0">
+                                                <button
+                                                  onClick={() =>
+                                                    setProductModal({
+                                                      open: true,
+                                                      mode: 'edit',
+                                                      product: item,
+                                                    })
+                                                  }
+                                                  className="p-1 text-slate-400 hover:text-indigo-600 rounded"
+                                                  title="Edit Item"
+                                                >
+                                                  <Edit3 className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                  onClick={() => handleRemoveProductFromShelf(item)}
+                                                  className="p-1 text-slate-400 hover:text-rose-600 rounded"
+                                                  title="Remove from Shelf"
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                              </div>
                                             )}
                                           </div>
 
@@ -3604,13 +3739,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${
-                    cloudSynced
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : 'bg-slate-100 text-slate-600 border-slate-200'
-                  }`}
-                >
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-slate-100 text-slate-600 border-slate-200">
                   <HardDrive className="w-3.5 h-3.5 text-slate-500" />
                   <span>Local Browser Storage</span>
                 </div>
@@ -3687,6 +3816,26 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* ========================================================================
+          MODAL: MULTI-SELECT PRODUCTS FOR SHELF LEVEL (ADMIN)
+      ======================================================================== */}
+      {shelfAssignModal.open && isAdmin && (
+        <ShelfProductsPickerModal
+          rack={elements.find((e) => e.id === shelfAssignModal.rackId)}
+          shelfLevel={shelfAssignModal.shelfLevel}
+          inventory={inventory}
+          elements={elements}
+          onClose={() => setShelfAssignModal({ open: false, rackId: '', shelfLevel: 1 })}
+          onConfirm={(selectedIds) =>
+            handleConfirmMultiShelfAssign(
+              selectedIds,
+              shelfAssignModal.rackId,
+              shelfAssignModal.shelfLevel
+            )
+          }
+        />
+      )}
 
       {/* ========================================================================
           MODAL: ADD / EDIT PRODUCT (ADMIN)
@@ -3779,6 +3928,156 @@ export default function App() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ============================================================================
+// MULTI-SELECT PRODUCT PICKER MODAL FOR SHELF LEVELS (ADMIN)
+// ============================================================================
+
+function ShelfProductsPickerModal({
+  rack,
+  shelfLevel,
+  inventory,
+  elements,
+  onClose,
+  onConfirm,
+}) {
+  const [query, setQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState(() =>
+    inventory
+      .filter((item) => item.rackId === rack?.id && Number(item.shelfLevel) === Number(shelfLevel))
+      .map((item) => item.id)
+  );
+
+  const filteredProducts = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    if (!q) return inventory;
+    return inventory.filter(
+      (item) =>
+        item.sku.toLowerCase().includes(q) ||
+        item.name.toLowerCase().includes(q) ||
+        (item.category && item.category.toLowerCase().includes(q)) ||
+        (item.barcode && item.barcode.toLowerCase().includes(q))
+    );
+  }, [inventory, query]);
+
+  const toggleProduct = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((itemId) => itemId !== id) : [...prev, id]
+    );
+  };
+
+  const shelfDisplay =
+    rack?.shelfNames?.[shelfLevel] || `Level ${shelfLevel}`;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+        <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+              Select Products for {rack?.name || 'Rack'} • {shelfDisplay}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Choose one or more products from your catalog and confirm to place them on this shelf.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-700 p-1 rounded-lg"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="px-5 py-3 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search products by SKU, name, or category..."
+              className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-indigo-500 focus:bg-white"
+            />
+          </div>
+          <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
+            {selectedIds.length} selected
+          </span>
+        </div>
+
+        <div className="flex-1 overflow-y-auto divide-y divide-slate-100 px-5">
+          {filteredProducts.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">
+              No products match "{query}".
+            </div>
+          ) : (
+            filteredProducts.map((item) => {
+              const checked = selectedIds.includes(item.id);
+              const currentRack = elements.find((el) => el.id === item.rackId);
+              const st = getStockStatus(item.quantity, item.minStock);
+
+              return (
+                <label
+                  key={item.id}
+                  className={`py-3 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                    checked ? 'bg-indigo-50/50 -mx-5 px-5' : 'hover:bg-slate-50/70'
+                  }`}
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleProduct(item.id)}
+                      className="mt-1 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-900 font-mono">
+                          {item.sku}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${st.badge}`}
+                        >
+                          {item.quantity} units
+                        </span>
+                        {currentRack && (
+                          <span className="text-[10px] text-slate-500 bg-slate-100 px-2 py-0.2 rounded">
+                            Currently: {currentRack.name} (Lvl {item.shelfLevel})
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs font-medium text-slate-800 truncate mt-0.5">
+                        {item.name}
+                      </div>
+                    </div>
+                  </div>
+                </label>
+              );
+            })
+          )}
+        </div>
+
+        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(selectedIds)}
+            className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-2xs"
+          >
+            Confirm ({selectedIds.length})
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
