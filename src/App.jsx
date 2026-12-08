@@ -487,6 +487,7 @@ const STORAGE_KEYS = {
   BG_CONFIG: 'ws_v2_bg_config',
   STAFF_CREDS: 'ws_v2_staff_creds',
   SESSION_USER: 'ws_v2_session_user',
+  SAVED_LAYOUTS: 'ws_v3_saved_layouts',
 };
 
 const CANVAS_WIDTH = 1120;
@@ -722,6 +723,17 @@ function WarehouseStockingApp() {
     }
   });
 
+  const [savedLayouts, setSavedLayouts] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.SAVED_LAYOUTS);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [saveLayoutModal, setSaveLayoutModal] = useState({ open: false, name: '' });
+  const [returnToSearchAfterLocate, setReturnToSearchAfterLocate] = useState(false);
+
   // Navigation & UI State
   const [activeTab, setActiveTab] = useState('map'); // 'map' | 'inventory' | 'requests' | 'import' | 'access'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -790,6 +802,11 @@ function WarehouseStockingApp() {
   const csvFileInputRef = useRef(null);
   const hasAutoFittedRef = useRef(false);
   const ignoreNextGlobalClearRef = useRef(false);
+
+  const isMobileViewport = () =>
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 768 ||
+      (mapContainerRef.current && mapContainerRef.current.clientWidth < 640));
 
   // Clear active Locate highlight when the user clicks anywhere else after locating
   useEffect(() => {
@@ -874,6 +891,14 @@ function WarehouseStockingApp() {
       console.error(e);
     }
   }, [bgConfig]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.SAVED_LAYOUTS, JSON.stringify(savedLayouts));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [savedLayouts]);
 
   // ============================================================================
   // AUTHENTICATION HANDLERS
@@ -1057,15 +1082,18 @@ function WarehouseStockingApp() {
     const rect = container.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
-    const padding = rect.width < 640 ? 20 : 48;
+    const isMobile = rect.width < 640;
+    const padding = isMobile ? 16 : 48;
     const scaleX = (rect.width - padding) / CANVAS_WIDTH;
     const scaleY = (rect.height - padding) / CANVAS_HEIGHT;
-    const optimalZoom = Math.max(0.26, Math.min(1.05, Number(Math.min(scaleX, scaleY).toFixed(2))));
+    const optimalZoom = isMobile
+      ? Math.max(0.22, Number(Math.min(scaleX, scaleY).toFixed(2)))
+      : Math.max(0.26, Math.min(1.05, Number(Math.min(scaleX, scaleY).toFixed(2))));
 
     const scaledW = CANVAS_WIDTH * optimalZoom;
     const scaledH = CANVAS_HEIGHT * optimalZoom;
-    const offsetX = Math.max(8, Math.round((rect.width - scaledW) / 2));
-    const offsetY = Math.max(8, Math.round((rect.height - scaledH) / 2));
+    const offsetX = Math.max(4, Math.round((rect.width - scaledW) / 2));
+    const offsetY = Math.max(4, Math.round((rect.height - scaledH) / 2));
 
     setMapZoom(optimalZoom);
     setMapPan({ x: offsetX, y: offsetY });
@@ -1074,7 +1102,7 @@ function WarehouseStockingApp() {
   useEffect(() => {
     if (!user || activeTab !== 'map') return;
     const timer = setTimeout(() => {
-      if (!hasAutoFittedRef.current) {
+      if (!hasAutoFittedRef.current || isMobileViewport()) {
         fitMapToViewport();
         hasAutoFittedRef.current = true;
       }
@@ -1096,10 +1124,10 @@ function WarehouseStockingApp() {
   // MAP INTERACTION, TOUCH GESTURES, DRAG/RESIZE, ZOOM/PAN
   // ============================================================================
 
-  const locateProductOnMap = (product) => {
+  const locateProductOnMap = (product, fromInventoryPage = false) => {
     ignoreNextGlobalClearRef.current = true;
     setActiveTab('map');
-    setMapSearchOpen(false);
+    setReturnToSearchAfterLocate(Boolean(fromInventoryPage));
     setHighlightedProductId(product.id);
     const tone = getLocateHighlightTone(product, inventory) || 'green';
     setHighlightedRackTone(tone);
@@ -1115,14 +1143,18 @@ function WarehouseStockingApp() {
         const containerW = mapContainerRef.current.clientWidth;
         const containerH = mapContainerRef.current.clientHeight;
         const isMobile = containerW < 640;
-        const targetZoom = isMobile ? 0.78 : 1.05;
-        setMapZoom(targetZoom);
-        const rackCenterX = rack.x + rack.width / 2;
-        const rackCenterY = rack.y + rack.height / 2;
-        setMapPan({
-          x: containerW / 2 - rackCenterX * targetZoom,
-          y: (isMobile ? containerH * 0.36 : containerH / 2) - rackCenterY * targetZoom,
-        });
+        if (isMobile) {
+          fitMapToViewport();
+        } else {
+          const targetZoom = 1.05;
+          setMapZoom(targetZoom);
+          const rackCenterX = rack.x + rack.width / 2;
+          const rackCenterY = rack.y + rack.height / 2;
+          setMapPan({
+            x: containerW / 2 - rackCenterX * targetZoom,
+            y: containerH / 2 - rackCenterY * targetZoom,
+          });
+        }
       }
       const rackObj = elements.find((e) => e.id === product.rackId);
       const shelfLabel =
@@ -1137,7 +1169,16 @@ function WarehouseStockingApp() {
     }
   };
 
+  const handleCloseMapToSearch = () => {
+    setReturnToSearchAfterLocate(false);
+    setHighlightedRackId(null);
+    setHighlightedProductId(null);
+    setHighlightedRackTone('green');
+    setActiveTab('inventory');
+  };
+
   const handleCanvasMouseDown = (e) => {
+    if (isMobileViewport()) return;
     if (e.target.dataset.canvasBg === 'true') {
       if (!e.shiftKey) {
         setSelectedElementId(null);
@@ -1267,7 +1308,7 @@ function WarehouseStockingApp() {
       return;
     }
 
-    if (isPanning) {
+    if (isPanning && !isMobileViewport()) {
       setMapPan({
         x: e.clientX - panStart.x,
         y: e.clientY - panStart.y,
@@ -1280,53 +1321,13 @@ function WarehouseStockingApp() {
     setIsPanning(false);
   };
 
-  // Mobile Touch Pan & Pinch-to-Zoom Handlers
-  const handleTouchStart = (e) => {
-    if (e.touches.length === 1) {
-      const t = e.touches[0];
-      touchStateRef.current = {
-        mode: 'pan',
-        startX: t.clientX,
-        startY: t.clientY,
-        origPanX: mapPan.x,
-        origPanY: mapPan.y,
-        initialDist: 0,
-        initialZoom: mapZoom,
-      };
-    } else if (e.touches.length === 2) {
-      const t1 = e.touches[0];
-      const t2 = e.touches[1];
-      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-      touchStateRef.current = {
-        mode: 'pinch',
-        startX: 0,
-        startY: 0,
-        origPanX: mapPan.x,
-        origPanY: mapPan.y,
-        initialDist: dist,
-        initialZoom: mapZoom,
-      };
-    }
+  // Mobile Touch Pan & Pinch-to-Zoom Handlers (Map is locked in one full-view position on mobile)
+  const handleTouchStart = () => {
+    if (isMobileViewport()) return;
   };
 
-  const handleTouchMove = (e) => {
-    const ts = touchStateRef.current;
-    if (ts.mode === 'pan' && e.touches.length === 1) {
-      const t = e.touches[0];
-      const dx = t.clientX - ts.startX;
-      const dy = t.clientY - ts.startY;
-      setMapPan({
-        x: ts.origPanX + dx,
-        y: ts.origPanY + dy,
-      });
-    } else if (ts.mode === 'pinch' && e.touches.length === 2 && ts.initialDist > 0) {
-      const t1 = e.touches[0];
-      const t2 = e.touches[1];
-      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-      const ratio = dist / ts.initialDist;
-      const nextZoom = Math.max(0.25, Math.min(2.2, Number((ts.initialZoom * ratio).toFixed(2))));
-      setMapZoom(nextZoom);
-    }
+  const handleTouchMove = () => {
+    if (isMobileViewport()) return;
   };
 
   const handleTouchEnd = () => {
@@ -1338,6 +1339,49 @@ function WarehouseStockingApp() {
     setHighlightedProductId(null);
     setHighlightedRackTone('green');
     fitMapToViewport();
+  };
+
+  const handleSaveNamedLayout = (e) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    const layoutName =
+      saveLayoutModal.name.trim() || `Layout ${savedLayouts.length + 1}`;
+    const snapshot = {
+      id: `layout-${Date.now()}`,
+      name: layoutName,
+      savedAt: new Date().toISOString(),
+      elements: JSON.parse(JSON.stringify(elements)),
+      inventory: JSON.parse(JSON.stringify(inventory)),
+      bgImage,
+      bgConfig: JSON.parse(JSON.stringify(bgConfig)),
+    };
+    setSavedLayouts((prev) => [snapshot, ...prev]);
+    setSaveLayoutModal({ open: false, name: '' });
+    showToast(`Saved layout "${layoutName}" to Admin Settings`);
+  };
+
+  const handleApplySavedLayout = (layout) => {
+    if (!isAdmin || !layout) return;
+    setElements(JSON.parse(JSON.stringify(layout.elements || [])));
+    if (Array.isArray(layout.inventory)) {
+      setInventory(JSON.parse(JSON.stringify(layout.inventory)));
+    }
+    setBgImage(layout.bgImage || null);
+    if (layout.bgConfig) {
+      setBgConfig(JSON.parse(JSON.stringify(layout.bgConfig)));
+    }
+    setSelectedElementId(null);
+    setSelectedElementIds([]);
+    setHighlightedRackId(null);
+    setHighlightedProductId(null);
+    hasAutoFittedRef.current = false;
+    showToast(`Loaded layout "${layout.name}"`);
+  };
+
+  const handleDeleteSavedLayout = (layoutId) => {
+    if (!isAdmin) return;
+    setSavedLayouts((prev) => prev.filter((l) => l.id !== layoutId));
+    showToast('Removed saved layout');
   };
 
   // ============================================================================
@@ -2307,6 +2351,18 @@ function WarehouseStockingApp() {
             {/* Top Map Toolbar */}
             <header className="bg-white border-b border-slate-200/90 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
               <div className="flex items-center gap-2 sm:gap-3">
+                {returnToSearchAfterLocate && (
+                  <button
+                    type="button"
+                    onClick={handleCloseMapToSearch}
+                    title="Close Map and Return to Product Search"
+                    className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Close Map</span>
+                  </button>
+                )}
+
                 <h2 className="font-bold text-slate-900 text-xs sm:text-base flex items-center gap-1.5 sm:gap-2">
                   <MapIcon className="w-4 h-4 text-indigo-600" />
                   <span>Floorplan</span>
@@ -2378,6 +2434,19 @@ function WarehouseStockingApp() {
                     >
                       <Tag className="w-3.5 h-3.5 text-emerald-600" />
                       Label
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSaveLayoutModal({
+                          open: true,
+                          name: `Layout ${savedLayouts.length + 1}`,
+                        })
+                      }
+                      className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      Save Layout
                     </button>
                     <div className="hidden sm:block h-5 w-px bg-slate-200 mx-0.5" />
                   </>
@@ -2570,95 +2639,6 @@ function WarehouseStockingApp() {
                 data-canvas-bg="true"
                 className="flex-1 relative overflow-hidden bg-slate-100 cursor-grab active:cursor-grabbing touch-none"
               >
-                {/* Compact Non-Blocking Map Search Bar */}
-                <div className="absolute top-2.5 left-2.5 right-2.5 sm:right-auto sm:w-80 z-20">
-                  {!mapSearchOpen && !searchQuery ? (
-                    <button
-                      onClick={() => setMapSearchOpen(true)}
-                      className="bg-white/95 backdrop-blur-md hover:bg-white text-slate-700 px-3 py-2 rounded-xl shadow-md border border-slate-200/90 text-xs font-semibold flex items-center gap-2 transition-all"
-                    >
-                      <Search className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Find SKU or Rack...</span>
-                    </button>
-                  ) : (
-                    <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/90 p-2">
-                      <div className="relative flex items-center">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3" />
-                        <input
-                          type="text"
-                          autoFocus
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search SKU, product, or rack..."
-                          className="w-full pl-9 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"
-                        />
-                        <button
-                          onClick={() => {
-                            setSearchQuery('');
-                            setMapSearchOpen(false);
-                            setHighlightedRackId(null);
-                            setHighlightedProductId(null);
-                          }}
-                          className="absolute right-2.5 text-slate-400 hover:text-slate-700 p-0.5"
-                          title="Close Search"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      {searchQuery.trim() !== '' && (
-                        <div className="mt-1.5 max-h-44 overflow-y-auto divide-y divide-slate-100">
-                          {filteredInventory.length === 0 ? (
-                            <div className="py-3 text-center text-xs text-slate-500">
-                              No products match "{searchQuery}"
-                            </div>
-                          ) : (
-                            filteredInventory.map((prod) => {
-                              const rack = elements.find((e) => e.id === prod.rackId);
-                              const st = getStockStatus(prod.quantity, prod.minStock);
-                              return (
-                                <div
-                                  key={prod.id}
-                                  onClick={() => locateProductOnMap(prod)}
-                                  className="p-2 hover:bg-indigo-50/70 cursor-pointer rounded-xl transition-colors flex items-center justify-between gap-2"
-                                >
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="font-bold text-xs text-indigo-700 font-mono">
-                                        {prod.sku}
-                                      </span>
-                                      <span
-                                        className={`text-[10px] px-1.5 py-0.2 rounded border font-semibold ${st.badge}`}
-                                      >
-                                        {prod.quantity}
-                                      </span>
-                                    </div>
-                                    <div className="text-xs text-slate-700 truncate font-medium">
-                                      {prod.name}
-                                    </div>
-                                    <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                      <MapPin className="w-3 h-3 text-indigo-500" />
-                                      {rack
-                                        ? `${rack.name} • ${
-                                            rack.shelfNames?.[prod.shelfLevel] ||
-                                            `Shelf ${prod.shelfLevel}`
-                                          }`
-                                        : 'Unassigned'}
-                                    </div>
-                                  </div>
-                                  <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded-lg shrink-0">
-                                    Locate
-                                  </span>
-                                </div>
-                              );
-                            })
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
                 {/* Floating Map Legend */}
                 <div className="hidden sm:flex absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-sm border border-slate-200/90 flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
                   <span className="flex items-center gap-1.5">
@@ -3589,9 +3569,9 @@ function WarehouseStockingApp() {
           <div className="flex-1 flex flex-col h-full overflow-hidden">
             <header className="bg-white border-b border-slate-200/90 px-6 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Inventory &amp; SKUs</h2>
+                <h2 className="text-lg font-bold text-slate-900">Product Search &amp; Inventory</h2>
                 <p className="text-xs text-slate-500">
-                  Search stock across racks, locate exact shelves on the floorplan, or report empty slots.
+                  Search stock by SKU or name, click Locate to view on the map, or report empty slots.
                 </p>
               </div>
 
@@ -3759,7 +3739,7 @@ function WarehouseStockingApp() {
                               <td className="py-3 px-4 text-right">
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
-                                    onClick={() => locateProductOnMap(item)}
+                                    onClick={() => locateProductOnMap(item, true)}
                                     className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold flex items-center gap-1 transition-colors"
                                   >
                                     <MapPin className="w-3.5 h-3.5" />
@@ -4084,10 +4064,130 @@ function WarehouseStockingApp() {
                   Reset Blueprint
                 </button>
               </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm">Saved Layouts</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Select a saved layout snapshot to restore its racks, shelves, and products.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSaveLayoutModal({
+                        open: true,
+                        name: `Layout ${savedLayouts.length + 1}`,
+                      })
+                    }
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Save Current Layout
+                  </button>
+                </div>
+
+                {savedLayouts.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-500 text-center">
+                    No saved layouts yet. Use <strong>Save Layout</strong> on the map to store a snapshot with all products.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden">
+                    {savedLayouts.map((layout) => (
+                      <div
+                        key={layout.id}
+                        className="p-3.5 bg-white hover:bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-slate-900">{layout.name}</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            Saved {new Date(layout.savedAt).toLocaleString()} •{' '}
+                            {(layout.elements || []).filter((e) => e.type === 'rack').length} racks •{' '}
+                            {(layout.inventory || []).length} products
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleApplySavedLayout(layout)}
+                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                          >
+                            Select Layout
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSavedLayout(layout.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            title="Delete Saved Layout"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
       </main>
+
+      {/* ========================================================================
+          MODAL: SAVE NAMED LAYOUT SNAPSHOT (ADMIN)
+      ======================================================================== */}
+      {saveLayoutModal.open && isAdmin && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+                Save Layout &amp; Products
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSaveLayoutModal({ open: false, name: '' })}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveNamedLayout} className="p-5 space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">
+                  Layout Name
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={saveLayoutModal.name}
+                  onChange={(e) => setSaveLayoutModal((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g., Main Floor Layout v1"
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-indigo-600"
+                />
+              </div>
+              <p className="text-slate-500">
+                Saves all floorplan elements, shelves, reference overlay settings, and current product assignments to <strong>Staff Access &amp; Settings</strong>.
+              </p>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSaveLayoutModal({ open: false, name: '' })}
+                  className="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shadow-2xs"
+                >
+                  Save to Settings
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================
           MODAL: MULTI-SELECT PRODUCTS FOR SHELF LEVEL (ADMIN)
