@@ -50,51 +50,21 @@ import {
 // ============================================================================
 
 const INITIAL_FLOOR_ELEMENTS = [
-  // Architectural Zones
-  {
-    id: 'zone-receiving',
-    type: 'zone',
-    name: 'RECEIVING BAY A',
-    subLabel: 'Inbound Dock',
-    x: 40,
-    y: 40,
-    width: 260,
-    height: 100,
-    color: '#eff6ff',
-    borderColor: '#93c5fd',
-    shelvesCount: 0,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'zone-dispatch',
-    type: 'zone',
-    name: 'PACKING & DISPATCH',
-    subLabel: 'Outbound Staging',
-    x: 780,
-    y: 40,
-    width: 280,
-    height: 100,
-    color: '#ecfdf5',
-    borderColor: '#6ee7b7',
-    shelvesCount: 0,
-    shelfNames: {},
-    rotation: 0,
-  },
-  // Aisles
+  // Aisles (AISLE 01 .. AISLE 04)
   {
     id: 'aisle-01',
     type: 'aisle',
     name: 'AISLE 01',
     subLabel: '',
-    x: 115,
-    y: 180,
+    x: 132,
+    y: 108,
     width: 56,
-    height: 460,
-    color: '#f8fafc',
+    height: 522,
+    color: '#ffffff',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
     shelfNames: {},
+    fontSize: 11,
     rotation: 0,
   },
   {
@@ -102,14 +72,15 @@ const INITIAL_FLOOR_ELEMENTS = [
     type: 'aisle',
     name: 'AISLE 02',
     subLabel: '',
-    x: 355,
-    y: 180,
+    x: 344,
+    y: 108,
     width: 56,
-    height: 460,
-    color: '#f8fafc',
+    height: 522,
+    color: '#ffffff',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
     shelfNames: {},
+    fontSize: 11,
     rotation: 0,
   },
   {
@@ -117,14 +88,15 @@ const INITIAL_FLOOR_ELEMENTS = [
     type: 'aisle',
     name: 'AISLE 03',
     subLabel: '',
-    x: 595,
-    y: 180,
+    x: 556,
+    y: 108,
     width: 56,
-    height: 460,
-    color: '#f8fafc',
+    height: 522,
+    color: '#ffffff',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
     shelfNames: {},
+    fontSize: 11,
     rotation: 0,
   },
   {
@@ -132,275 +104,137 @@ const INITIAL_FLOOR_ELEMENTS = [
     type: 'aisle',
     name: 'AISLE 04',
     subLabel: '',
-    x: 835,
-    y: 180,
+    x: 768,
+    y: 108,
     width: 56,
-    height: 460,
-    color: '#f8fafc',
+    height: 522,
+    color: '#ffffff',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
     shelfNames: {},
+    fontSize: 11,
     rotation: 0,
   },
-  // Racks — Bank A
+  // Red divider strips between paired rack columns (B/C, D/E, F/G)
   {
-    id: 'rack-a1',
-    type: 'rack',
-    name: 'RACK A-01',
+    id: 'divider-bc',
+    type: 'zone',
+    name: '',
     subLabel: '',
-    x: 40,
-    y: 190,
-    width: 60,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
+    x: 274,
+    y: 108,
+    width: 24,
+    height: 522,
+    color: '#ff0000',
+    borderColor: '#ef4444',
+    shelvesCount: 0,
     shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-a2',
-    type: 'rack',
-    name: 'RACK A-02',
-    subLabel: '',
-    x: 40,
-    y: 345,
-    width: 60,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
+    fontSize: 10,
     rotation: 0,
   },
   {
-    id: 'rack-a3',
-    type: 'rack',
-    name: 'RACK A-03',
+    id: 'divider-de',
+    type: 'zone',
+    name: '',
     subLabel: '',
-    x: 40,
-    y: 500,
-    width: 60,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 3,
+    x: 486,
+    y: 108,
+    width: 24,
+    height: 522,
+    color: '#ff0000',
+    borderColor: '#ef4444',
+    shelvesCount: 0,
     shelfNames: {},
-    rotation: 0,
-  },
-  // Racks — Bank B (Back-to-Back)
-  {
-    id: 'rack-b1',
-    type: 'rack',
-    name: 'RACK B-01',
-    subLabel: '',
-    x: 190,
-    y: 190,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
+    fontSize: 10,
     rotation: 0,
   },
   {
-    id: 'rack-b2',
-    type: 'rack',
-    name: 'RACK B-02',
+    id: 'divider-fg',
+    type: 'zone',
+    name: '',
     subLabel: '',
-    x: 190,
-    y: 345,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
+    x: 698,
+    y: 108,
+    width: 24,
+    height: 522,
+    color: '#ff0000',
+    borderColor: '#ef4444',
+    shelvesCount: 0,
     shelfNames: {},
+    fontSize: 10,
     rotation: 0,
   },
-  {
-    id: 'rack-b3',
-    type: 'rack',
-    name: 'RACK B-03',
-    subLabel: '',
-    x: 190,
-    y: 500,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-b4',
-    type: 'rack',
-    name: 'RACK B-04',
-    subLabel: '',
-    x: 270,
-    y: 190,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-b5',
-    type: 'rack',
-    name: 'RACK B-05',
-    subLabel: '',
-    x: 270,
-    y: 345,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-b6',
-    type: 'rack',
-    name: 'RACK B-06',
-    subLabel: '',
-    x: 270,
-    y: 500,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  // Racks — Bank C
-  {
-    id: 'rack-c1',
-    type: 'rack',
-    name: 'RACK C-01',
-    subLabel: '',
-    x: 430,
-    y: 190,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-c2',
-    type: 'rack',
-    name: 'RACK C-02',
-    subLabel: '',
-    x: 430,
-    y: 345,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-c3',
-    type: 'rack',
-    name: 'RACK C-03',
-    subLabel: '',
-    x: 510,
-    y: 190,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-c4',
-    type: 'rack',
-    name: 'RACK C-04',
-    subLabel: '',
-    x: 510,
-    y: 345,
-    width: 68,
-    height: 135,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  // Racks — Bank D & E
-  {
-    id: 'rack-d1',
-    type: 'rack',
-    name: 'RACK D-01',
-    subLabel: '',
-    x: 675,
-    y: 190,
-    width: 72,
-    height: 210,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 5,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-d2',
-    type: 'rack',
-    name: 'RACK D-02',
-    subLabel: '',
-    x: 675,
-    y: 425,
-    width: 72,
-    height: 210,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 5,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-e1',
-    type: 'rack',
-    name: 'RACK E-01',
-    subLabel: '',
-    x: 915,
-    y: 190,
-    width: 72,
-    height: 210,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
-  {
-    id: 'rack-e2',
-    type: 'rack',
-    name: 'RACK E-02',
-    subLabel: '',
-    x: 915,
-    y: 425,
-    width: 72,
-    height: 210,
-    color: '#0f172a',
-    borderColor: '#334155',
-    shelvesCount: 4,
-    shelfNames: {},
-    rotation: 0,
-  },
+  // Column 1 (Left of AISLE 01): A .. AG (7 rows x 6 Lvls)
+  { id: 'rack-ag', type: 'rack', name: 'AG', subLabel: '', x: 56, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-af', type: 'rack', name: 'AF', subLabel: '', x: 56, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ae', type: 'rack', name: 'AE', subLabel: '', x: 56, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ad', type: 'rack', name: 'AD', subLabel: '', x: 56, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ac', type: 'rack', name: 'AC', subLabel: '', x: 56, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ab', type: 'rack', name: 'AB', subLabel: '', x: 56, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-a',  type: 'rack', name: 'A',  subLabel: '', x: 56, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 15, rotation: 0 },
+
+  // Column 2 (Right of AISLE 01): B .. BG (7 rows x 6 Lvls)
+  { id: 'rack-bg', type: 'rack', name: 'BG', subLabel: '', x: 198, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-bf', type: 'rack', name: 'BF', subLabel: '', x: 198, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-be', type: 'rack', name: 'BE', subLabel: '', x: 198, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-bd', type: 'rack', name: 'BD', subLabel: '', x: 198, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-bc', type: 'rack', name: 'BC', subLabel: '', x: 198, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-bb', type: 'rack', name: 'BB', subLabel: '', x: 198, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-b',  type: 'rack', name: 'B',  subLabel: '', x: 198, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 15, rotation: 0 },
+
+  // Column 3 (Left of AISLE 02): C .. CG (7 rows x 6 Lvls)
+  { id: 'rack-cg', type: 'rack', name: 'CG', subLabel: '', x: 274, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-cf', type: 'rack', name: 'CF', subLabel: '', x: 274, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ce', type: 'rack', name: 'CE', subLabel: '', x: 274, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-cd', type: 'rack', name: 'CD', subLabel: '', x: 274, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-cc', type: 'rack', name: 'CC', subLabel: '', x: 274, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-cb', type: 'rack', name: 'CB', subLabel: '', x: 274, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-c',  type: 'rack', name: 'C',  subLabel: '', x: 274, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 15, rotation: 0 },
+
+  // Column 4 (Right of AISLE 02): D .. DG (7 rows x 6 Lvls)
+  { id: 'rack-dg', type: 'rack', name: 'DG', subLabel: '', x: 410, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-df', type: 'rack', name: 'DF', subLabel: '', x: 410, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-de', type: 'rack', name: 'DE', subLabel: '', x: 410, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-dd', type: 'rack', name: 'DD', subLabel: '', x: 410, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-dc', type: 'rack', name: 'DC', subLabel: '', x: 410, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-db', type: 'rack', name: 'DB', subLabel: '', x: 410, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-d',  type: 'rack', name: 'D',  subLabel: '', x: 410, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 15, rotation: 0 },
+
+  // Column 5 (Left of AISLE 03): E .. EG (7 rows x 6 Lvls)
+  { id: 'rack-eg', type: 'rack', name: 'EG', subLabel: '', x: 486, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ef', type: 'rack', name: 'EF', subLabel: '', x: 486, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ee', type: 'rack', name: 'EE', subLabel: '', x: 486, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ed', type: 'rack', name: 'ED', subLabel: '', x: 486, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ec', type: 'rack', name: 'EC', subLabel: '', x: 486, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-eb', type: 'rack', name: 'EB', subLabel: '', x: 486, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-e',  type: 'rack', name: 'E',  subLabel: '', x: 486, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 15, rotation: 0 },
+
+  // Column 6 (Right of AISLE 03): F .. FG (7 rows x 6 Lvls)
+  { id: 'rack-fg', type: 'rack', name: 'FG', subLabel: '', x: 622, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ff', type: 'rack', name: 'FF', subLabel: '', x: 622, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-fe', type: 'rack', name: 'FE', subLabel: '', x: 622, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-fd', type: 'rack', name: 'FD', subLabel: '', x: 622, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-fc', type: 'rack', name: 'FC', subLabel: '', x: 622, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-fb', type: 'rack', name: 'FB', subLabel: '', x: 622, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-f',  type: 'rack', name: 'F',  subLabel: '', x: 622, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 6, shelfNames: {}, fontSize: 15, rotation: 0 },
+
+  // Column 7 (Left of AISLE 04): G .. GG (7 rows x 8 Lvls)
+  { id: 'rack-gg', type: 'rack', name: 'GG', subLabel: '', x: 698, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-gf', type: 'rack', name: 'GF', subLabel: '', x: 698, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-ge', type: 'rack', name: 'GE', subLabel: '', x: 698, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-gd', type: 'rack', name: 'GD', subLabel: '', x: 698, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-gc', type: 'rack', name: 'GC', subLabel: '', x: 698, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-gb', type: 'rack', name: 'GB', subLabel: '', x: 698, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-g',  type: 'rack', name: 'G',  subLabel: '', x: 698, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 15, rotation: 0 },
+
+  // Column 8 (Right of AISLE 04): H .. HG (7 rows x 8 Lvls)
+  { id: 'rack-hg', type: 'rack', name: 'HG', subLabel: '', x: 834, y: 108, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-hf', type: 'rack', name: 'HF', subLabel: '', x: 834, y: 184, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-he', type: 'rack', name: 'HE', subLabel: '', x: 834, y: 260, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-hd', type: 'rack', name: 'HD', subLabel: '', x: 834, y: 336, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-hc', type: 'rack', name: 'HC', subLabel: '', x: 834, y: 412, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-hb', type: 'rack', name: 'HB', subLabel: '', x: 834, y: 488, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 14, rotation: 0 },
+  { id: 'rack-h',  type: 'rack', name: 'H',  subLabel: '', x: 834, y: 564, width: 68, height: 66, color: '#0f172a', borderColor: '#1e293b', shelvesCount: 8, shelfNames: {}, fontSize: 15, rotation: 0 },
 ];
 
 const INITIAL_INVENTORY = [
@@ -549,7 +383,7 @@ const DEFAULT_STAFF_CREDS = {
 };
 
 const STORAGE_KEYS = {
-  ELEMENTS: 'ws_v2_elements',
+  ELEMENTS: 'ws_v3_elements',
   INVENTORY: 'ws_v2_inventory',
   REQUESTS: 'ws_v2_requests',
   BG_IMAGE: 'ws_v2_bg_image',
@@ -561,6 +395,42 @@ const STORAGE_KEYS = {
 const CANVAS_WIDTH = 1120;
 const CANVAS_HEIGHT = 720;
 const GRID_SIZE = 10;
+
+// Derive shelf prefix from rack name: e.g., "A" -> "A", "EE" -> "E", "RACK A-01" -> "A-01"
+const getRackShelfPrefix = (rackName = '') => {
+  const cleaned = String(rackName || '').trim().replace(/^RACK\s*/i, '').trim();
+  if (!cleaned) return 'RACK';
+  if (/^[A-Z]{2,}$/.test(cleaned) && cleaned[0] === cleaned[1]) {
+    return cleaned[0];
+  }
+  return cleaned;
+};
+
+// Format shelf name according to rack name and shelf count:
+// Top level (level === count) => "<Prefix>-1 (Highest)"
+// Bottom level (level === 1) => "<Prefix>-<count> (Lowest)"
+// Middle levels => "<Prefix>-<indexFromTop>"
+const getDefaultShelfLabel = (rackName, shelvesCount, level) => {
+  const total = Math.max(1, Number(shelvesCount) || 1);
+  const lvl = Math.max(1, Math.min(total, Number(level) || 1));
+  const prefix = getRackShelfPrefix(rackName);
+  const indexFromTop = total - lvl + 1;
+  if (indexFromTop === 1) {
+    return `${prefix}-1 (Highest)`;
+  }
+  if (indexFromTop === total) {
+    return `${prefix}-${total} (Lowest)`;
+  }
+  return `${prefix}-${indexFromTop}`;
+};
+
+// Determine locate highlight color ('red' when empty/out-of-stock, 'green' when stock is available)
+const getLocateHighlightTone = (product, allInventory = []) => {
+  if (product) {
+    return Number(product.quantity) <= 0 ? 'red' : 'green';
+  }
+  return null;
+};
 
 // ============================================================================
 // ERROR BOUNDARY (PREVENTS BLANK SCREEN CRASHES)
@@ -763,9 +633,11 @@ function WarehouseStockingApp() {
   // Map & Floor Builder State
   const [editMode, setEditMode] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState(null);
+  const [selectedElementIds, setSelectedElementIds] = useState([]);
   const [inlineRenameId, setInlineRenameId] = useState(null);
   const [inlineRenameValue, setInlineRenameValue] = useState('');
   const [highlightedRackId, setHighlightedRackId] = useState(null);
+  const [highlightedRackTone, setHighlightedRackTone] = useState('green'); // 'green' | 'red'
   const [highlightedProductId, setHighlightedProductId] = useState(null);
   const [mapZoom, setMapZoom] = useState(0.85);
   const [mapPan, setMapPan] = useState({ x: 16, y: 16 });
@@ -987,6 +859,11 @@ function WarehouseStockingApp() {
     [elements, selectedElementId]
   );
 
+  const selectedElements = useMemo(
+    () => elements.filter((el) => selectedElementIds.includes(el.id)),
+    [elements, selectedElementIds]
+  );
+
   const categories = useMemo(() => {
     const set = new Set(inventory.map((i) => i.category).filter(Boolean));
     return ['ALL', ...Array.from(set)];
@@ -1109,9 +986,13 @@ function WarehouseStockingApp() {
     setActiveTab('map');
     setMapSearchOpen(false);
     setHighlightedProductId(product.id);
+    const tone = getLocateHighlightTone(product, inventory) || 'green';
+    setHighlightedRackTone(tone);
+
     if (product.rackId) {
       setHighlightedRackId(product.rackId);
       setSelectedElementId(product.rackId);
+      setSelectedElementIds([product.rackId]);
       setMobileInspectorExpanded(true);
 
       const rack = elements.find((el) => el.id === product.rackId);
@@ -1130,8 +1011,12 @@ function WarehouseStockingApp() {
       }
       const rackObj = elements.find((e) => e.id === product.rackId);
       const shelfLabel =
-        rackObj?.shelfNames?.[product.shelfLevel] || `Shelf ${product.shelfLevel}`;
-      showToast(`Located ${product.sku} at ${rackObj?.name || 'Rack'} — ${shelfLabel}`);
+        rackObj?.shelfNames?.[product.shelfLevel] ||
+        getDefaultShelfLabel(rackObj?.name, rackObj?.shelvesCount || 4, product.shelfLevel);
+      showToast(
+        `Located ${product.sku} (${Number(product.quantity) <= 0 ? 'Out of Stock' : `${product.quantity} in stock`}) at ${rackObj?.name || 'Rack'} — ${shelfLabel}`,
+        Number(product.quantity) <= 0 ? 'red' : 'success'
+      );
     } else {
       showToast('This SKU is not assigned to a rack yet.', 'amber');
     }
@@ -1139,7 +1024,10 @@ function WarehouseStockingApp() {
 
   const handleCanvasMouseDown = (e) => {
     if (e.target.dataset.canvasBg === 'true') {
-      setSelectedElementId(null);
+      if (!e.shiftKey) {
+        setSelectedElementId(null);
+        setSelectedElementIds([]);
+      }
       setInlineRenameId(null);
       setIsPanning(true);
       setPanStart({ x: e.clientX - mapPan.x, y: e.clientY - mapPan.y });
@@ -1148,12 +1036,54 @@ function WarehouseStockingApp() {
 
   const handleElementMouseDown = (e, el, mode = 'move') => {
     e.stopPropagation();
-    setSelectedElementId(el.id);
     setMobileInspectorExpanded(true);
 
-    if (isAdmin && editMode) {
+    const multiSelectKey = e.shiftKey || e.metaKey || e.ctrlKey;
+    let activeIds = selectedElementIds;
+
+    if (multiSelectKey && isAdmin) {
+      if (selectedElementIds.includes(el.id)) {
+        activeIds = selectedElementIds.filter((id) => id !== el.id);
+        setSelectedElementIds(activeIds);
+        setSelectedElementId(activeIds[activeIds.length - 1] || null);
+      } else {
+        activeIds = [...selectedElementIds, el.id];
+        setSelectedElementIds(activeIds);
+        setSelectedElementId(el.id);
+      }
+    } else if (!selectedElementIds.includes(el.id)) {
+      activeIds = [el.id];
+      setSelectedElementIds(activeIds);
+      setSelectedElementId(el.id);
+    } else {
+      setSelectedElementId(el.id);
+    }
+
+    if (isAdmin && editMode && mode === 'move') {
+      const movingIds = activeIds.includes(el.id) ? activeIds : [el.id];
+      const initialPositions = {};
+      elements.forEach((item) => {
+        if (movingIds.includes(item.id)) {
+          initialPositions[item.id] = { x: item.x, y: item.y };
+        }
+      });
+
       setDragState({
         id: el.id,
+        ids: movingIds,
+        initialPositions,
+        mode,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: el.x,
+        origY: el.y,
+        origW: el.width,
+        origH: el.height,
+      });
+    } else if (isAdmin && editMode && mode === 'resize') {
+      setDragState({
+        id: el.id,
+        ids: [el.id],
         mode,
         startX: e.clientX,
         startY: e.clientY,
@@ -1193,18 +1123,18 @@ function WarehouseStockingApp() {
 
       setElements((prev) =>
         prev.map((el) => {
-          if (el.id !== dragState.id) return el;
-          if (dragState.mode === 'move') {
+          if (dragState.mode === 'move' && dragState.ids?.includes(el.id)) {
+            const startPos = dragState.initialPositions?.[el.id] || { x: el.x, y: el.y };
             return {
               ...el,
-              x: Math.max(0, Math.min(CANVAS_WIDTH - el.width, applySnap(dragState.origX + dx))),
-              y: Math.max(0, Math.min(CANVAS_HEIGHT - el.height, applySnap(dragState.origY + dy))),
+              x: Math.max(0, Math.min(CANVAS_WIDTH - el.width, applySnap(startPos.x + dx))),
+              y: Math.max(0, Math.min(CANVAS_HEIGHT - el.height, applySnap(startPos.y + dy))),
             };
-          } else if (dragState.mode === 'resize') {
+          } else if (dragState.mode === 'resize' && el.id === dragState.id) {
             return {
               ...el,
-              width: Math.max(28, applySnap(dragState.origW + dx)),
-              height: Math.max(28, applySnap(dragState.origH + dy)),
+              width: Math.max(20, applySnap(dragState.origW + dx)),
+              height: Math.max(20, applySnap(dragState.origH + dy)),
             };
           }
           return el;
@@ -1282,11 +1212,12 @@ function WarehouseStockingApp() {
   const resetMapView = () => {
     setHighlightedRackId(null);
     setHighlightedProductId(null);
+    setHighlightedRackTone('green');
     fitMapToViewport();
   };
 
   // ============================================================================
-  // FLOORPLAN ELEMENT CRUD (ADMIN)
+  // FLOORPLAN ELEMENT CRUD & BULK MULTI-SELECTION (ADMIN)
   // ============================================================================
 
   const addFloorElement = (type) => {
@@ -1297,19 +1228,21 @@ function WarehouseStockingApp() {
         name: `RACK N-0${count}`,
         subLabel: '',
         width: 68,
-        height: 135,
+        height: 66,
         color: '#0f172a',
         borderColor: '#334155',
-        shelvesCount: 4,
+        shelvesCount: 6,
+        fontSize: 14,
       },
       aisle: {
         name: `AISLE 0${count}`,
         subLabel: '',
         width: 56,
         height: 360,
-        color: '#f8fafc',
+        color: '#ffffff',
         borderColor: '#cbd5e1',
         shelvesCount: 0,
+        fontSize: 11,
       },
       zone: {
         name: `ZONE 0${count}`,
@@ -1319,6 +1252,7 @@ function WarehouseStockingApp() {
         color: '#eef2ff',
         borderColor: '#a5b4fc',
         shelvesCount: 0,
+        fontSize: 12,
       },
       label: {
         name: `CUSTOM LABEL ${count}`,
@@ -1328,6 +1262,7 @@ function WarehouseStockingApp() {
         color: '#ffffff',
         borderColor: '#94a3b8',
         shelvesCount: 0,
+        fontSize: 12,
       },
     };
 
@@ -1345,11 +1280,13 @@ function WarehouseStockingApp() {
       borderColor: cfg.borderColor,
       shelvesCount: cfg.shelvesCount,
       shelfNames: {},
+      fontSize: cfg.fontSize,
       rotation: 0,
     };
 
     setElements((prev) => [...prev, newEl]);
     setSelectedElementId(newEl.id);
+    setSelectedElementIds([newEl.id]);
     setEditMode(true);
     showToast(`Added ${cfg.name} to floorplan`);
   };
@@ -1381,6 +1318,7 @@ function WarehouseStockingApp() {
     };
     setElements((prev) => [...prev, copy]);
     setSelectedElementId(copy.id);
+    setSelectedElementIds([copy.id]);
     showToast(`Duplicated ${el.name}`);
   };
 
@@ -1391,8 +1329,32 @@ function WarehouseStockingApp() {
     setInventory((prev) =>
       prev.map((item) => (item.rackId === id ? { ...item, rackId: '', binCode: 'UNASSIGNED' } : item))
     );
+    setSelectedElementIds((prev) => prev.filter((itemId) => itemId !== id));
     if (selectedElementId === id) setSelectedElementId(null);
     showToast(`Removed ${target?.name || 'element'}`);
+  };
+
+  const bulkDeleteSelectedElements = () => {
+    if (!isAdmin || selectedElementIds.length === 0) return;
+    const count = selectedElementIds.length;
+    setElements((prev) => prev.filter((e) => !selectedElementIds.includes(e.id)));
+    setInventory((prev) =>
+      prev.map((item) =>
+        selectedElementIds.includes(item.rackId)
+          ? { ...item, rackId: '', binCode: 'UNASSIGNED' }
+          : item
+      )
+    );
+    setSelectedElementIds([]);
+    setSelectedElementId(null);
+    showToast(`Deleted ${count} selected item${count > 1 ? 's' : ''}`);
+  };
+
+  const bulkUpdateSelectedElements = (patch) => {
+    if (!isAdmin || selectedElementIds.length === 0) return;
+    setElements((prev) =>
+      prev.map((el) => (selectedElementIds.includes(el.id) ? { ...el, ...patch } : el))
+    );
   };
 
   const updateSelectedElement = (patch) => {
@@ -2628,10 +2590,12 @@ function WarehouseStockingApp() {
                       return (order[a.type] || 0) - (order[b.type] || 0);
                     })
                     .map((el) => {
-                      const isSelected = selectedElementId === el.id;
+                      const isSelected =
+                        selectedElementId === el.id || selectedElementIds.includes(el.id);
                       const isHighlighted = highlightedRackId === el.id;
                       const isEditingInline = isAdmin && inlineRenameId === el.id;
                       const rackInfo = el.type === 'rack' ? rackStatusMap[el.id] : null;
+                      const elFontSize = el.fontSize || (el.type === 'rack' ? 14 : 11);
 
                       let statusStripeClass = 'bg-slate-400';
                       if (rackInfo) {
@@ -2639,6 +2603,12 @@ function WarehouseStockingApp() {
                         else if (rackInfo.status === 'low') statusStripeClass = 'bg-amber-400';
                         else if (rackInfo.status === 'healthy') statusStripeClass = 'bg-emerald-500';
                       }
+
+                      const highlightClass = isHighlighted
+                        ? highlightedRackTone === 'red'
+                          ? 'border-rose-500 ring-4 ring-rose-500/60 bg-rose-950 z-20 scale-[1.03]'
+                          : 'border-emerald-400 ring-4 ring-emerald-500/60 bg-emerald-950 z-20 scale-[1.03]'
+                        : '';
 
                       if (el.type === 'zone') {
                         return (
@@ -2654,7 +2624,7 @@ function WarehouseStockingApp() {
                               backgroundColor: el.color || '#eff6ff',
                               borderColor: isSelected ? '#4f46e5' : el.borderColor || '#93c5fd',
                             }}
-                            className={`absolute border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-2 transition-shadow ${
+                            className={`absolute border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-1 transition-shadow ${
                               isSelected ? 'ring-2 ring-indigo-500 z-10' : ''
                             } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
                           >
@@ -2674,9 +2644,14 @@ function WarehouseStockingApp() {
                               />
                             ) : (
                               <>
-                                <span className="text-[11px] font-bold tracking-widest text-slate-700 uppercase text-center">
-                                  {el.name}
-                                </span>
+                                {el.name && (
+                                  <span
+                                    style={{ fontSize: `${elFontSize}px` }}
+                                    className="font-bold tracking-widest text-slate-700 uppercase text-center"
+                                  >
+                                    {el.name}
+                                  </span>
+                                )}
                                 {el.subLabel && (
                                   <span className="text-[10px] text-slate-500 mt-0.5 text-center">
                                     {el.subLabel}
@@ -2707,8 +2682,8 @@ function WarehouseStockingApp() {
                               top: el.y,
                               width: el.width,
                               height: el.height,
-                              backgroundColor: el.color || '#f8fafc',
-                              borderColor: isSelected ? '#4f46e5' : el.borderColor || '#e2e8f0',
+                              backgroundColor: el.color || '#ffffff',
+                              borderColor: isSelected ? '#4f46e5' : el.borderColor || '#cbd5e1',
                             }}
                             className={`absolute border rounded-lg flex items-center justify-center ${
                               isSelected ? 'ring-2 ring-indigo-500 z-10' : ''
@@ -2732,8 +2707,9 @@ function WarehouseStockingApp() {
                               <span
                                 style={{
                                   writingMode: isVertical ? 'vertical-rl' : 'horizontal-tb',
+                                  fontSize: `${elFontSize}px`,
                                 }}
-                                className="text-[10px] font-bold tracking-widest text-slate-400 uppercase"
+                                className="font-bold tracking-widest text-slate-400 uppercase"
                               >
                                 {el.name}
                               </span>
@@ -2783,7 +2759,10 @@ function WarehouseStockingApp() {
                               />
                             ) : (
                               <>
-                                <span className="text-[11px] font-bold text-slate-800 tracking-wide text-center leading-tight">
+                                <span
+                                  style={{ fontSize: `${elFontSize}px` }}
+                                  className="font-bold text-slate-800 tracking-wide text-center leading-tight"
+                                >
                                   {el.name}
                                 </span>
                                 {el.subLabel && (
@@ -2815,19 +2794,21 @@ function WarehouseStockingApp() {
                             top: el.y,
                             width: el.width,
                             height: el.height,
-                            backgroundColor: el.color || '#0f172a',
+                            backgroundColor: isHighlighted
+                              ? undefined
+                              : el.color || '#0f172a',
                           }}
                           className={`absolute rounded-lg shadow-md border-2 flex flex-col justify-between overflow-hidden transition-all ${
                             isHighlighted
-                              ? 'border-indigo-400 ring-4 ring-indigo-500/50 animate-pulse z-20 scale-[1.03]'
+                              ? highlightClass
                               : isSelected
                               ? 'border-indigo-400 ring-2 ring-indigo-400/50 z-20'
                               : 'border-slate-800 hover:border-slate-500 z-10'
                           } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
                         >
-                          <div className={`h-2 w-full ${statusStripeClass}`} />
+                          <div className={`h-1.5 w-full ${statusStripeClass}`} />
 
-                          <div className="px-1 py-1 text-center flex-1 flex flex-col items-center justify-center">
+                          <div className="px-1 py-0.5 text-center flex-1 flex flex-col items-center justify-center">
                             {isEditingInline ? (
                               <input
                                 type="text"
@@ -2844,19 +2825,22 @@ function WarehouseStockingApp() {
                               />
                             ) : (
                               <>
-                                <span className="text-[10px] font-bold text-white leading-tight tracking-tight break-words">
+                                <span
+                                  style={{ fontSize: `${elFontSize}px` }}
+                                  className="font-bold text-white leading-none tracking-tight break-words"
+                                >
                                   {el.name}
                                 </span>
                                 {el.subLabel && (
-                                  <span className="text-[8px] text-indigo-300 leading-tight truncate max-w-full">
+                                  <span className="text-[8px] text-indigo-300 leading-tight truncate max-w-full mt-0.5">
                                     {el.subLabel}
                                   </span>
                                 )}
-                                <span className="text-[9px] text-slate-400 mt-0.5 font-mono">
-                                  {el.shelvesCount || 4} Lvls
+                                <span className="text-[10px] text-slate-300 mt-1 font-mono font-semibold">
+                                  {el.shelvesCount || 6} Lvls
                                 </span>
                                 {rackInfo && rackInfo.count > 0 && (
-                                  <span className="mt-1 text-[9px] bg-white/10 text-slate-100 px-1.5 py-0.2 rounded font-semibold">
+                                  <span className="mt-0.5 text-[9px] bg-white/10 text-slate-100 px-1.5 py-0.2 rounded font-semibold">
                                     {rackInfo.count} SKU{rackInfo.count > 1 ? 's' : ''}
                                   </span>
                                 )}
@@ -2864,7 +2848,7 @@ function WarehouseStockingApp() {
                             )}
                           </div>
 
-                          <div className="grid grid-cols-3 gap-px bg-slate-700/60 h-1.5">
+                          <div className="grid grid-cols-3 gap-px bg-slate-700/60 h-1">
                             <div className="bg-slate-900" />
                             <div className="bg-slate-900" />
                             <div className="bg-slate-900" />
@@ -2885,14 +2869,108 @@ function WarehouseStockingApp() {
               {/* Right Sidebar (Desktop) / Collapsible Bottom-Sheet Drawer (Mobile) */}
               <aside
                 className={`${
-                  !selectedElement
+                  !selectedElement && selectedElementIds.length === 0
                     ? 'hidden lg:flex'
                     : mobileInspectorExpanded
                     ? 'flex h-[52vh] lg:h-full'
                     : 'flex h-14 lg:h-full'
                 } w-full lg:w-96 bg-white border-t lg:border-t-0 lg:border-l border-slate-200/90 flex-col shrink-0 z-20 transition-all shadow-lg lg:shadow-none`}
               >
-                {!selectedElement ? (
+                {isAdmin && selectedElementIds.length > 1 ? (
+                  <div className="flex-1 flex flex-col h-full overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-100 bg-white flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
+                          Multi-Select
+                        </span>
+                        <h3 className="font-bold text-slate-900 text-sm sm:text-base mt-0.5">
+                          {selectedElementIds.length} Items Selected
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={bulkDeleteSelectedElements}
+                          title="Delete Selected"
+                          className="p-2 rounded-lg text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedElementIds([]);
+                            setSelectedElementId(null);
+                          }}
+                          className="p-2 rounded-lg text-slate-400 hover:text-slate-700"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-4 space-y-4 overflow-y-auto text-xs">
+                      <p className="text-slate-500">
+                        Hold <kbd className="px-1.5 py-0.5 bg-slate-100 rounded border">Shift</kbd> and click or drag items to edit them together.
+                      </p>
+
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
+                        <div className="font-bold text-slate-800">Bulk Edit Selected</div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              Text Size (px)
+                            </label>
+                            <input
+                              type="number"
+                              min="8"
+                              max="36"
+                              defaultValue={selectedElement?.fontSize || 14}
+                              onChange={(e) =>
+                                bulkUpdateSelectedElements({
+                                  fontSize: Math.max(8, Math.min(36, Number(e.target.value) || 12)),
+                                })
+                              }
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              Shelves Count
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              max="12"
+                              defaultValue={selectedElement?.shelvesCount || 6}
+                              onChange={(e) =>
+                                bulkUpdateSelectedElements({
+                                  shelvesCount: Math.max(1, Math.min(12, Number(e.target.value) || 1)),
+                                })
+                              }
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[11px] font-semibold text-slate-600">Fill Color</span>
+                          <input
+                            type="color"
+                            defaultValue={selectedElement?.color || '#0f172a'}
+                            onChange={(e) => bulkUpdateSelectedElements({ color: e.target.value })}
+                            className="w-12 h-7 p-0.5 bg-white border border-slate-300 rounded-lg cursor-pointer"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={bulkDeleteSelectedElements}
+                        className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold flex items-center justify-center gap-2"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Delete All {selectedElementIds.length} Selected
+                      </button>
+                    </div>
+                  </div>
+                ) : !selectedElement ? (
                   <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-500">
                     <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200/80 flex items-center justify-center mb-3">
                       <Box className="w-5 h-5 text-slate-500" />
@@ -2967,7 +3045,10 @@ function WarehouseStockingApp() {
                           </>
                         )}
                         <button
-                          onClick={() => setSelectedElementId(null)}
+                          onClick={() => {
+                            setSelectedElementId(null);
+                            setSelectedElementIds([]);
+                          }}
                           className="p-2 rounded-lg text-slate-400 hover:text-slate-700"
                         >
                           <X className="w-4 h-4" />
@@ -2977,11 +3058,11 @@ function WarehouseStockingApp() {
 
                     {/* Inspector Body */}
                     <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                      {/* Admin Properties Box — Rename Anything */}
+                      {/* Admin Properties Box — Rename Anything & Text Size */}
                       {isAdmin && (
                         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
                           <div className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                            <span>Rename &amp; Dimensions</span>
+                            <span>Rename, Text Size &amp; Dimensions</span>
                             <span className="text-[10px] font-mono text-slate-400">
                               X:{selectedElement.x} Y:{selectedElement.y}
                             </span>
@@ -2996,7 +3077,7 @@ function WarehouseStockingApp() {
                                 type="text"
                                 value={selectedElement.name}
                                 onChange={(e) => updateSelectedElement({ name: e.target.value })}
-                                placeholder="e.g., RACK A-01"
+                                placeholder="e.g., A or AISLE 01"
                                 className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
                               />
                             </div>
@@ -3023,11 +3104,11 @@ function WarehouseStockingApp() {
                               </label>
                               <input
                                 type="number"
-                                step="5"
+                                step="2"
                                 value={selectedElement.width}
                                 onChange={(e) =>
                                   updateSelectedElement({
-                                    width: Math.max(28, Number(e.target.value)),
+                                    width: Math.max(20, Number(e.target.value)),
                                   })
                                 }
                                 className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-mono"
@@ -3039,17 +3120,37 @@ function WarehouseStockingApp() {
                               </label>
                               <input
                                 type="number"
-                                step="5"
+                                step="2"
                                 value={selectedElement.height}
                                 onChange={(e) =>
                                   updateSelectedElement({
-                                    height: Math.max(28, Number(e.target.value)),
+                                    height: Math.max(20, Number(e.target.value)),
                                   })
                                 }
                                 className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-mono"
                               />
                             </div>
-                            {selectedElement.type === 'rack' ? (
+                            <div>
+                              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                Text Size (px)
+                              </label>
+                              <input
+                                type="number"
+                                min="8"
+                                max="36"
+                                value={selectedElement.fontSize || (selectedElement.type === 'rack' ? 14 : 11)}
+                                onChange={(e) =>
+                                  updateSelectedElement({
+                                    fontSize: Math.max(8, Math.min(36, Number(e.target.value) || 12)),
+                                  })
+                                }
+                                className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-mono"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            {selectedElement.type === 'rack' && (
                               <div>
                                 <label className="block text-[10px] font-semibold text-slate-500 mb-1">
                                   Shelves
@@ -3057,37 +3158,36 @@ function WarehouseStockingApp() {
                                 <input
                                   type="number"
                                   min="1"
-                                  max="10"
-                                  value={selectedElement.shelvesCount || 4}
+                                  max="12"
+                                  value={selectedElement.shelvesCount || 6}
                                   onChange={(e) =>
                                     updateSelectedElement({
                                       shelvesCount: Math.max(
                                         1,
-                                        Math.min(10, Number(e.target.value))
+                                        Math.min(12, Number(e.target.value))
                                       ),
                                     })
                                   }
                                   className="w-full px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-mono"
                                 />
                               </div>
-                            ) : (
-                              <div>
-                                <label className="block text-[10px] font-semibold text-slate-500 mb-1">
-                                  Tint
-                                </label>
-                                <input
-                                  type="color"
-                                  value={selectedElement.color || '#eff6ff'}
-                                  onChange={(e) => updateSelectedElement({ color: e.target.value })}
-                                  className="w-full h-7 p-0.5 bg-white border border-slate-300 rounded-lg cursor-pointer"
-                                />
-                              </div>
                             )}
+                            <div>
+                              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                Color
+                              </label>
+                              <input
+                                type="color"
+                                value={selectedElement.color || '#0f172a'}
+                                onChange={(e) => updateSelectedElement({ color: e.target.value })}
+                                className="w-full h-7 p-0.5 bg-white border border-slate-300 rounded-lg cursor-pointer"
+                              />
+                            </div>
                           </div>
                         </div>
                       )}
 
-                      {/* Vertical Shelf Cross-Section (with Custom Shelf Level Naming for Admin) */}
+                      {/* Vertical Shelf Cross-Section (Auto-named from Rack Name & Shelf Count) */}
                       {selectedElement.type === 'rack' && (
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
@@ -3102,7 +3202,7 @@ function WarehouseStockingApp() {
                                     mode: 'add',
                                     product: null,
                                     presetRackId: selectedElement.id,
-                                    presetShelf: 1,
+                                    presetShelf: selectedElement.shelvesCount || 6,
                                   })
                                 }
                                 className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
@@ -3114,12 +3214,17 @@ function WarehouseStockingApp() {
                           </div>
 
                           {Array.from(
-                            { length: selectedElement.shelvesCount || 4 },
-                            (_, idx) => (selectedElement.shelvesCount || 4) - idx
+                            { length: selectedElement.shelvesCount || 6 },
+                            (_, idx) => (selectedElement.shelvesCount || 6) - idx
                           ).map((level) => {
                             const shelfItems = inventory.filter(
                               (i) =>
                                 i.rackId === selectedElement.id && Number(i.shelfLevel) === level
+                            );
+                            const computedShelfLabel = getDefaultShelfLabel(
+                              selectedElement.name,
+                              selectedElement.shelvesCount || 6,
+                              level
                             );
                             const customShelfName = selectedElement.shelfNames?.[level] || '';
 
@@ -3133,7 +3238,7 @@ function WarehouseStockingApp() {
                                     {isAdmin ? (
                                       <input
                                         type="text"
-                                        value={customShelfName}
+                                        value={customShelfName || computedShelfLabel}
                                         onChange={(e) =>
                                           updateSelectedElement({
                                             shelfNames: {
@@ -3142,27 +3247,11 @@ function WarehouseStockingApp() {
                                             },
                                           })
                                         }
-                                        placeholder={`Level ${level}${
-                                          level === 1
-                                            ? ' (Floor)'
-                                            : level === (selectedElement.shelvesCount || 4)
-                                            ? ' (Top)'
-                                            : ''
-                                        }`}
-                                        className="w-full bg-transparent hover:bg-white focus:bg-white px-1.5 py-0.5 rounded border border-transparent focus:border-indigo-400 text-xs font-bold text-slate-700 placeholder-slate-600 focus:outline-none"
+                                        className="w-full bg-transparent hover:bg-white focus:bg-white px-1.5 py-0.5 rounded border border-transparent focus:border-indigo-400 text-xs font-bold text-slate-800 focus:outline-none"
                                       />
                                     ) : (
-                                      <span className="text-xs font-bold text-slate-700 truncate">
-                                        {customShelfName || `Level ${level}`}{' '}
-                                        {!customShelfName && (
-                                          <span className="text-[10px] font-normal text-slate-400">
-                                            {level === 1
-                                              ? '(Floor)'
-                                              : level === (selectedElement.shelvesCount || 4)
-                                              ? '(Top)'
-                                              : ''}
-                                          </span>
-                                        )}
+                                      <span className="text-xs font-bold text-slate-800 truncate">
+                                        {customShelfName || computedShelfLabel}
                                       </span>
                                     )}
                                   </div>
