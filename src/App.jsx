@@ -16,10 +16,8 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
-  Layers,
   Grid,
   Lock,
-  Unlock,
   Move,
   Copy,
   Eye,
@@ -39,18 +37,13 @@ import {
   Image as ImageIcon,
   KeyRound,
   RotateCw,
-  CheckSquare,
-  LayoutGrid,
-  Sparkles,
   Crosshair,
-  Settings,
   Users,
   Cloud,
   CloudOff,
   Tag,
   ChevronDown,
   ChevronUp,
-  Smartphone
 } from 'lucide-react';
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
@@ -115,24 +108,12 @@ const INITIAL_FLOOR_ELEMENTS = [
     shelfNames: {},
     rotation: 0,
   },
-  {
-    id: 'zone-dispatch',
-    type: 'zone',
-    name: 'PACKING & DISPATCH',
-    x: 780,
-    y: 40,
-    width: 280,
-    height: 100,
-    color: '#ecfdf5',
-    borderColor: '#6ee7b7',
-    shelvesCount: 0,
-    rotation: 0,
-  },
   // Aisles
   {
     id: 'aisle-01',
     type: 'aisle',
     name: 'AISLE 01',
+    subLabel: '',
     x: 115,
     y: 180,
     width: 56,
@@ -140,12 +121,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#f8fafc',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'aisle-02',
     type: 'aisle',
     name: 'AISLE 02',
+    subLabel: '',
     x: 355,
     y: 180,
     width: 56,
@@ -153,12 +136,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#f8fafc',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'aisle-03',
     type: 'aisle',
     name: 'AISLE 03',
+    subLabel: '',
     x: 595,
     y: 180,
     width: 56,
@@ -166,12 +151,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#f8fafc',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'aisle-04',
     type: 'aisle',
     name: 'AISLE 04',
+    subLabel: '',
     x: 835,
     y: 180,
     width: 56,
@@ -179,6 +166,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#f8fafc',
     borderColor: '#cbd5e1',
     shelvesCount: 0,
+    shelfNames: {},
     rotation: 0,
   },
   // Racks — Bank A
@@ -186,6 +174,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     id: 'rack-a1',
     type: 'rack',
     name: 'RACK A-01',
+    subLabel: '',
     x: 40,
     y: 190,
     width: 60,
@@ -193,12 +182,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-a2',
     type: 'rack',
     name: 'RACK A-02',
+    subLabel: '',
     x: 40,
     y: 345,
     width: 60,
@@ -206,12 +197,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-a3',
     type: 'rack',
     name: 'RACK A-03',
+    subLabel: '',
     x: 40,
     y: 500,
     width: 60,
@@ -219,6 +212,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 3,
+    shelfNames: {},
     rotation: 0,
   },
   // Racks — Bank B (Back-to-Back)
@@ -226,6 +220,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     id: 'rack-b1',
     type: 'rack',
     name: 'RACK B-01',
+    subLabel: '',
     x: 190,
     y: 190,
     width: 68,
@@ -233,12 +228,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-b2',
     type: 'rack',
     name: 'RACK B-02',
+    subLabel: '',
     x: 190,
     y: 345,
     width: 68,
@@ -246,12 +243,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-b3',
     type: 'rack',
     name: 'RACK B-03',
+    subLabel: '',
     x: 190,
     y: 500,
     width: 68,
@@ -259,12 +258,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-b4',
     type: 'rack',
     name: 'RACK B-04',
+    subLabel: '',
     x: 270,
     y: 190,
     width: 68,
@@ -272,12 +273,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-b5',
     type: 'rack',
     name: 'RACK B-05',
+    subLabel: '',
     x: 270,
     y: 345,
     width: 68,
@@ -285,12 +288,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-b6',
     type: 'rack',
     name: 'RACK B-06',
+    subLabel: '',
     x: 270,
     y: 500,
     width: 68,
@@ -298,6 +303,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   // Racks — Bank C
@@ -305,6 +311,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     id: 'rack-c1',
     type: 'rack',
     name: 'RACK C-01',
+    subLabel: '',
     x: 430,
     y: 190,
     width: 68,
@@ -312,12 +319,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-c2',
     type: 'rack',
     name: 'RACK C-02',
+    subLabel: '',
     x: 430,
     y: 345,
     width: 68,
@@ -325,12 +334,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-c3',
     type: 'rack',
     name: 'RACK C-03',
+    subLabel: '',
     x: 510,
     y: 190,
     width: 68,
@@ -338,12 +349,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-c4',
     type: 'rack',
     name: 'RACK C-04',
+    subLabel: '',
     x: 510,
     y: 345,
     width: 68,
@@ -351,6 +364,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   // Racks — Bank D & E
@@ -358,6 +372,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     id: 'rack-d1',
     type: 'rack',
     name: 'RACK D-01',
+    subLabel: '',
     x: 675,
     y: 190,
     width: 72,
@@ -365,12 +380,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 5,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-d2',
     type: 'rack',
     name: 'RACK D-02',
+    subLabel: '',
     x: 675,
     y: 425,
     width: 72,
@@ -378,12 +395,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 5,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-e1',
     type: 'rack',
     name: 'RACK E-01',
+    subLabel: '',
     x: 915,
     y: 190,
     width: 72,
@@ -391,12 +410,14 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
   {
     id: 'rack-e2',
     type: 'rack',
     name: 'RACK E-02',
+    subLabel: '',
     x: 915,
     y: 425,
     width: 72,
@@ -404,6 +425,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#0f172a',
     borderColor: '#334155',
     shelvesCount: 4,
+    shelfNames: {},
     rotation: 0,
   },
 ];
@@ -734,8 +756,6 @@ export default function App() {
     origPanY: 0,
     initialDist: 0,
     initialZoom: 1,
-    centerX: 0,
-    centerY: 0,
   });
 
   // Dragging / Resizing Map Elements
@@ -823,7 +843,6 @@ export default function App() {
             isRemoteApplyingRef.current = false;
           }, 120);
         } else {
-          // Seed initial cloud state on first connection
           setDoc(
             stateDocRef,
             {
@@ -920,6 +939,66 @@ export default function App() {
     }
     syncStateToCloud({ bgConfig });
   }, [bgConfig]);
+
+  // ============================================================================
+  // AUTHENTICATION HANDLERS
+  // ============================================================================
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    setLoginError('');
+    const uname = loginUsername.trim();
+    const pwd = loginPassword;
+
+    if (!uname || !pwd) {
+      setLoginError('Please enter both a username and password.');
+      return;
+    }
+
+    setIsAuthenticating(true);
+    setTimeout(() => {
+      setIsAuthenticating(false);
+      if (uname === 'warehouse' && pwd === 'Subli@009') {
+        setUser({
+          username: 'warehouse',
+          displayName: 'Warehouse Admin',
+          role: 'admin',
+        });
+        setActiveTab('map');
+        hasAutoFittedRef.current = false;
+        setLoginUsername('');
+        setLoginPassword('');
+        return;
+      }
+
+      if (uname === staffCreds.username && pwd === staffCreds.password) {
+        setUser({
+          username: staffCreds.username,
+          displayName: `Floor Staff (${staffCreds.username})`,
+          role: 'user',
+        });
+        setActiveTab('map');
+        setEditMode(false);
+        hasAutoFittedRef.current = false;
+        setLoginUsername('');
+        setLoginPassword('');
+        return;
+      }
+
+      setLoginError('Invalid username or password. Please verify your credentials and try again.');
+    }, 180);
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setEditMode(false);
+    setSelectedElementId(null);
+    setHighlightedRackId(null);
+    setHighlightedProductId(null);
+    setInlineRenameId(null);
+    setMobileMenuOpen(false);
+    hasAutoFittedRef.current = false;
+  };
 
   // ============================================================================
   // HELPERS & DERIVED METRICS
@@ -1649,11 +1728,6 @@ export default function App() {
     showToast(`Sent to Admin: ${prod.sku} empty stock request.`);
   };
 
-    setRequests((prev) => [newReq, ...prev]);
-    setDepletionModal({ open: false, product: null, note: '' });
-    showToast(`Empty stock report sent for ${prod.sku}.`);
-  };
-
   const handleApproveRequest = (req) => {
     if (!isAdmin) return;
     setInventory((prev) =>
@@ -2292,6 +2366,95 @@ export default function App() {
                 </div>
               </div>
             </header>
+
+            {/* Reference Floorplan Calibration Popover (Admin) */}
+            {isAdmin && bgImage && showFloorplanPanel && (
+              <div className="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center gap-4 text-xs z-20 shadow-xs">
+                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-indigo-600" />
+                  <span>Reference Calibration:</span>
+                </div>
+
+                <label className="flex items-center gap-2">
+                  <span className="text-slate-500 font-medium">Opacity</span>
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="1"
+                    step="0.05"
+                    value={bgConfig.opacity}
+                    onChange={(e) =>
+                      setBgConfig((p) => ({ ...p, opacity: parseFloat(e.target.value) }))
+                    }
+                    className="w-24 accent-indigo-600"
+                  />
+                  <span className="font-mono w-9">{Math.round(bgConfig.opacity * 100)}%</span>
+                </label>
+
+                <label className="flex items-center gap-2">
+                  <span className="text-slate-500 font-medium">Scale</span>
+                  <input
+                    type="range"
+                    min="0.4"
+                    max="2.2"
+                    step="0.02"
+                    value={bgConfig.scale}
+                    onChange={(e) =>
+                      setBgConfig((p) => ({ ...p, scale: parseFloat(e.target.value) }))
+                    }
+                    className="w-24 accent-indigo-600"
+                  />
+                  <span className="font-mono w-10">{Math.round(bgConfig.scale * 100)}%</span>
+                </label>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="text-slate-500 font-medium">Nudge:</span>
+                  <button
+                    onClick={() => setBgConfig((p) => ({ ...p, offsetX: p.offsetX - 5 }))}
+                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono"
+                  >
+                    ←
+                  </button>
+                  <button
+                    onClick={() => setBgConfig((p) => ({ ...p, offsetX: p.offsetX + 5 }))}
+                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono"
+                  >
+                    →
+                  </button>
+                  <button
+                    onClick={() => setBgConfig((p) => ({ ...p, offsetY: p.offsetY - 5 }))}
+                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    onClick={() => setBgConfig((p) => ({ ...p, offsetY: p.offsetY + 5 }))}
+                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded font-mono"
+                  >
+                    ↓
+                  </button>
+                </div>
+
+                <button
+                  onClick={() => setBgConfig((p) => ({ ...p, visible: !p.visible }))}
+                  className="px-2.5 py-1 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold"
+                >
+                  {bgConfig.visible ? 'Hide Image' : 'Show Image'}
+                </button>
+
+                <button
+                  onClick={() => {
+                    setBgImage(null);
+                    setShowFloorplanPanel(false);
+                    showToast('Removed reference floorplan');
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold ml-auto"
+                >
+                  Remove Image
+                </button>
+              </div>
+            )}
+
             {/* Interactive Map Viewport + Right/Bottom Inspector Drawer */}
             <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
               <div
