@@ -44,8 +44,40 @@ import {
   Sparkles,
   Crosshair,
   Settings,
-  Users
+  Users,
+  Cloud,
+  CloudOff,
+  Tag,
+  ChevronDown,
+  ChevronUp,
+  Smartphone
 } from 'lucide-react';
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
+import { getFirestore, doc, setDoc, onSnapshot } from 'firebase/firestore';
+
+// ============================================================================
+// FIREBASE CLOUD SYNC INITIALIZATION (CROSS-DEVICE PHONE & DESKTOP)
+// ============================================================================
+
+let firebaseApp = null;
+let firebaseAuth = null;
+let firebaseDb = null;
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'warehouse-stocking-app';
+
+try {
+  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+    const parsedConfig =
+      typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+    if (parsedConfig && parsedConfig.apiKey) {
+      firebaseApp = getApps().length === 0 ? initializeApp(parsedConfig) : getApps()[0];
+      firebaseAuth = getAuth(firebaseApp);
+      firebaseDb = getFirestore(firebaseApp);
+    }
+  }
+} catch (err) {
+  console.warn('Firebase config unavailable, using local fallback:', err);
+}
 
 // ============================================================================
 // INITIAL BLUEPRINT & SEED DATA
@@ -57,6 +89,7 @@ const INITIAL_FLOOR_ELEMENTS = [
     id: 'zone-receiving',
     type: 'zone',
     name: 'RECEIVING BAY A',
+    subLabel: 'Inbound Dock',
     x: 40,
     y: 40,
     width: 260,
@@ -64,6 +97,22 @@ const INITIAL_FLOOR_ELEMENTS = [
     color: '#eff6ff',
     borderColor: '#93c5fd',
     shelvesCount: 0,
+    shelfNames: {},
+    rotation: 0,
+  },
+  {
+    id: 'zone-dispatch',
+    type: 'zone',
+    name: 'PACKING & DISPATCH',
+    subLabel: 'Outbound Staging',
+    x: 780,
+    y: 40,
+    width: 280,
+    height: 100,
+    color: '#ecfdf5',
+    borderColor: '#6ee7b7',
+    shelvesCount: 0,
+    shelfNames: {},
     rotation: 0,
   },
   {
@@ -584,6 +633,11 @@ const parseCSV = (text) => {
 // ============================================================================
 
 export default function App() {
+  // Firebase Cloud Auth & Sync Status
+  const [fbUser, setFbUser] = useState(null);
+  const [cloudSynced, setCloudSynced] = useState(false);
+  const isRemoteApplyingRef = useRef(false);
+
   // Authentication & Credentials State
   const [user, setUser] = useState(null); // { username, displayName, role: 'admin' | 'user' }
   const [loginUsername, setLoginUsername] = useState('');
@@ -657,15 +711,32 @@ export default function App() {
   // Map & Floor Builder State
   const [editMode, setEditMode] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState(null);
+  const [inlineRenameId, setInlineRenameId] = useState(null);
+  const [inlineRenameValue, setInlineRenameValue] = useState('');
   const [highlightedRackId, setHighlightedRackId] = useState(null);
   const [highlightedProductId, setHighlightedProductId] = useState(null);
-  const [mapZoom, setMapZoom] = useState(0.92);
-  const [mapPan, setMapPan] = useState({ x: 24, y: 24 });
+  const [mapZoom, setMapZoom] = useState(0.85);
+  const [mapPan, setMapPan] = useState({ x: 16, y: 16 });
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
   const [showGrid, setShowGrid] = useState(true);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showFloorplanPanel, setShowFloorplanPanel] = useState(false);
+  const [mapSearchOpen, setMapSearchOpen] = useState(false);
+  const [mobileInspectorExpanded, setMobileInspectorExpanded] = useState(true);
+
+  // Touch Gesture State for Mobile Pinch-to-Zoom & 1-Finger Pan
+  const touchStateRef = useRef({
+    mode: null, // 'pan' | 'pinch'
+    startX: 0,
+    startY: 0,
+    origPanX: 0,
+    origPanY: 0,
+    initialDist: 0,
+    initialZoom: 1,
+    centerX: 0,
+    centerY: 0,
+  });
 
   // Dragging / Resizing Map Elements
   const [dragState, setDragState] = useState(null);
@@ -693,9 +764,101 @@ export default function App() {
   const mapContainerRef = useRef(null);
   const bgFileInputRef = useRef(null);
   const csvFileInputRef = useRef(null);
+  const hasAutoFittedRef = useRef(false);
 
   // ============================================================================
-  // PERSISTENCE EFFECTS
+  // FIREBASE AUTH & REAL-TIME CROSS-DEVICE SYNC (STAFF CREDS, LAYOUT, STOCK)
+  // ============================================================================
+
+  useEffect(() => {
+    if (!firebaseAuth) return;
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(firebaseAuth, __initial_auth_token);
+        } else {
+          await signInAnonymously(firebaseAuth);
+        }
+      } catch (e) {
+        console.warn('Cloud auth error:', e);
+      }
+    };
+    initAuth();
+    const unsub = onAuthStateChanged(firebaseAuth, (u) => setFbUser(u));
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!firebaseDb || !fbUser) return;
+    const stateDocRef = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'warehouse_state', 'main');
+
+    const unsub = onSnapshot(
+      stateDocRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          isRemoteApplyingRef.current = true;
+          if (data.staffCreds && data.staffCreds.username) {
+            setStaffCreds(data.staffCreds);
+            setStaffUserDraft(data.staffCreds.username);
+            setStaffPassDraft(data.staffCreds.password);
+          }
+          if (Array.isArray(data.elements) && data.elements.length > 0) {
+            setElements(data.elements);
+          }
+          if (Array.isArray(data.inventory)) {
+            setInventory(data.inventory);
+          }
+          if (Array.isArray(data.requests)) {
+            setRequests(data.requests);
+          }
+          if (data.bgImage !== undefined) {
+            setBgImage(data.bgImage || null);
+          }
+          if (data.bgConfig) {
+            setBgConfig(data.bgConfig);
+          }
+          setCloudSynced(true);
+          setTimeout(() => {
+            isRemoteApplyingRef.current = false;
+          }, 120);
+        } else {
+          // Seed initial cloud state on first connection
+          setDoc(
+            stateDocRef,
+            {
+              staffCreds,
+              elements,
+              inventory,
+              requests,
+              bgConfig,
+              updatedAt: Date.now(),
+            },
+            { merge: true }
+          )
+            .then(() => setCloudSynced(true))
+            .catch(() => {});
+        }
+      },
+      (err) => {
+        console.warn('Cloud sync listener error:', err);
+        setCloudSynced(false);
+      }
+    );
+
+    return () => unsub();
+  }, [fbUser]);
+
+  const syncStateToCloud = (patch) => {
+    if (!firebaseDb || !fbUser || isRemoteApplyingRef.current) return;
+    const stateDocRef = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'warehouse_state', 'main');
+    setDoc(stateDocRef, { ...patch, updatedAt: Date.now() }, { merge: true }).catch((e) =>
+      console.warn('Cloud write skipped:', e)
+    );
+  };
+
+  // ============================================================================
+  // PERSISTENCE EFFECTS (LOCAL + CLOUD)
   // ============================================================================
 
   useEffect(() => {
@@ -704,6 +867,7 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
+    syncStateToCloud({ elements });
   }, [elements]);
 
   useEffect(() => {
@@ -712,6 +876,7 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
+    syncStateToCloud({ inventory });
   }, [inventory]);
 
   useEffect(() => {
@@ -720,6 +885,7 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
+    syncStateToCloud({ requests });
   }, [requests]);
 
   useEffect(() => {
@@ -728,6 +894,7 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
+    syncStateToCloud({ staffCreds });
   }, [staffCreds]);
 
   useEffect(() => {
@@ -740,6 +907,9 @@ export default function App() {
     } catch {
       showToast('Reference image is large; active for current session.', 'amber');
     }
+    if (bgImage === null || (typeof bgImage === 'string' && bgImage.length < 750000)) {
+      syncStateToCloud({ bgImage: bgImage || null });
+    }
   }, [bgImage]);
 
   useEffect(() => {
@@ -748,6 +918,7 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
+    syncStateToCloud({ bgConfig });
   }, [bgConfig]);
 
   // ============================================================================
@@ -762,6 +933,16 @@ export default function App() {
   };
 
   const isAdmin = user?.role === 'admin';
+
+  // Enforce strict role boundaries if user is not Admin
+  useEffect(() => {
+    if (!isAdmin) {
+      if (editMode) setEditMode(false);
+      if (activeTab === 'requests' || activeTab === 'import' || activeTab === 'access') {
+        setActiveTab('map');
+      }
+    }
+  }, [isAdmin, editMode, activeTab]);
 
   const pendingRequestsCount = useMemo(
     () => requests.filter((r) => r.status === 'pending').length,
@@ -848,97 +1029,81 @@ export default function App() {
   }, [racks, inventory]);
 
   // ============================================================================
-  // STRICT AUTHENTICATION HANDLERS
+  // RESPONSIVE AUTO-FIT MAP CALCULATION (MOBILE & DESKTOP)
   // ============================================================================
 
-  const handleLoginSubmit = (e) => {
-    e.preventDefault();
-    setLoginError('');
+  const fitMapToViewport = () => {
+    const container = mapContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
 
-    const uname = loginUsername.trim();
-    const pwd = loginPassword;
+    const padding = rect.width < 640 ? 20 : 48;
+    const scaleX = (rect.width - padding) / CANVAS_WIDTH;
+    const scaleY = (rect.height - padding) / CANVAS_HEIGHT;
+    const optimalZoom = Math.max(0.26, Math.min(1.05, Number(Math.min(scaleX, scaleY).toFixed(2))));
 
-    if (!uname || !pwd) {
-      setLoginError('Please enter both your username and password.');
-      return;
-    }
+    const scaledW = CANVAS_WIDTH * optimalZoom;
+    const scaledH = CANVAS_HEIGHT * optimalZoom;
+    const offsetX = Math.max(8, Math.round((rect.width - scaledW) / 2));
+    const offsetY = Math.max(8, Math.round((rect.height - scaledH) / 2));
 
-    setIsAuthenticating(true);
-
-    setTimeout(() => {
-      setIsAuthenticating(false);
-
-      // Strict Admin Credential Check
-      if (uname === 'warehouse' && pwd === 'Subli@009') {
-        setUser({
-          username: 'warehouse',
-          displayName: 'Warehouse Administrator',
-          role: 'admin',
-        });
-        setLoginUsername('');
-        setLoginPassword('');
-        setActiveTab('map');
-        showToast('Signed in to Warehouse Stocking (Admin)');
-        return;
-      }
-
-      // Strict Floor Staff Credential Check
-      if (uname === staffCreds.username && pwd === staffCreds.password) {
-        setUser({
-          username: staffCreds.username,
-          displayName: `Floor Operator (${staffCreds.username})`,
-          role: 'user',
-        });
-        setLoginUsername('');
-        setLoginPassword('');
-        setEditMode(false);
-        setActiveTab('map');
-        showToast('Signed in to Warehouse Stocking (Floor Staff)');
-        return;
-      }
-
-      setLoginError('Invalid username or password. Please verify your credentials and try again.');
-    }, 260);
+    setMapZoom(optimalZoom);
+    setMapPan({ x: offsetX, y: offsetY });
   };
 
-  const handleLogout = () => {
-    setUser(null);
-    setEditMode(false);
-    setSelectedElementId(null);
-    setHighlightedRackId(null);
-    setHighlightedProductId(null);
-    setSearchQuery('');
-  };
+  useEffect(() => {
+    if (!user || activeTab !== 'map') return;
+    const timer = setTimeout(() => {
+      if (!hasAutoFittedRef.current) {
+        fitMapToViewport();
+        hasAutoFittedRef.current = true;
+      }
+    }, 60);
+
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        fitMapToViewport();
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [user, activeTab]);
 
   // ============================================================================
-  // MAP INTERACTION, DRAG/RESIZE, ZOOM/PAN
+  // MAP INTERACTION, TOUCH GESTURES, DRAG/RESIZE, ZOOM/PAN
   // ============================================================================
 
   const locateProductOnMap = (product) => {
     setActiveTab('map');
+    setMapSearchOpen(false);
     setHighlightedProductId(product.id);
     if (product.rackId) {
       setHighlightedRackId(product.rackId);
       setSelectedElementId(product.rackId);
+      setMobileInspectorExpanded(true);
 
       const rack = elements.find((el) => el.id === product.rackId);
       if (rack && mapContainerRef.current) {
         const containerW = mapContainerRef.current.clientWidth;
         const containerH = mapContainerRef.current.clientHeight;
-        const targetZoom = 1.15;
+        const isMobile = containerW < 640;
+        const targetZoom = isMobile ? 0.78 : 1.1;
         setMapZoom(targetZoom);
         const rackCenterX = rack.x + rack.width / 2;
         const rackCenterY = rack.y + rack.height / 2;
         setMapPan({
           x: containerW / 2 - rackCenterX * targetZoom,
-          y: containerH / 2 - rackCenterY * targetZoom,
+          y: (isMobile ? containerH * 0.36 : containerH / 2) - rackCenterY * targetZoom,
         });
       }
-      showToast(
-        `Located ${product.sku} at ${
-          elements.find((e) => e.id === product.rackId)?.name || 'Rack'
-        } — Shelf ${product.shelfLevel}`
-      );
+      const rackObj = elements.find((e) => e.id === product.rackId);
+      const shelfLabel =
+        rackObj?.shelfNames?.[product.shelfLevel] || `Shelf ${product.shelfLevel}`;
+      showToast(`Located ${product.sku} at ${rackObj?.name || 'Rack'} — ${shelfLabel}`);
     } else {
       showToast('This SKU is not assigned to a rack yet.', 'amber');
     }
@@ -947,6 +1112,7 @@ export default function App() {
   const handleCanvasMouseDown = (e) => {
     if (e.target.dataset.canvasBg === 'true') {
       setSelectedElementId(null);
+      setInlineRenameId(null);
       setIsPanning(true);
       setPanStart({ x: e.clientX - mapPan.x, y: e.clientY - mapPan.y });
     }
@@ -955,6 +1121,7 @@ export default function App() {
   const handleElementMouseDown = (e, el, mode = 'move') => {
     e.stopPropagation();
     setSelectedElementId(el.id);
+    setMobileInspectorExpanded(true);
 
     if (isAdmin && editMode) {
       setDragState({
@@ -968,6 +1135,26 @@ export default function App() {
         origH: el.height,
       });
     }
+  };
+
+  const handleElementDoubleClick = (e, el) => {
+    e.stopPropagation();
+    if (!isAdmin) return;
+    setSelectedElementId(el.id);
+    setInlineRenameId(el.id);
+    setInlineRenameValue(el.name);
+  };
+
+  const commitInlineRename = () => {
+    if (!isAdmin || !inlineRenameId) return;
+    const trimmed = inlineRenameValue.trim();
+    if (trimmed) {
+      setElements((prev) =>
+        prev.map((el) => (el.id === inlineRenameId ? { ...el, name: trimmed } : el))
+      );
+      showToast(`Renamed to "${trimmed}"`);
+    }
+    setInlineRenameId(null);
   };
 
   const handleCanvasMouseMove = (e) => {
@@ -1011,11 +1198,63 @@ export default function App() {
     setIsPanning(false);
   };
 
+  // Mobile Touch Pan & Pinch-to-Zoom Handlers
+  const handleTouchStart = (e) => {
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      touchStateRef.current = {
+        mode: 'pan',
+        startX: t.clientX,
+        startY: t.clientY,
+        origPanX: mapPan.x,
+        origPanY: mapPan.y,
+        initialDist: 0,
+        initialZoom: mapZoom,
+      };
+    } else if (e.touches.length === 2) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      touchStateRef.current = {
+        mode: 'pinch',
+        startX: 0,
+        startY: 0,
+        origPanX: mapPan.x,
+        origPanY: mapPan.y,
+        initialDist: dist,
+        initialZoom: mapZoom,
+      };
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    const ts = touchStateRef.current;
+    if (ts.mode === 'pan' && e.touches.length === 1) {
+      const t = e.touches[0];
+      const dx = t.clientX - ts.startX;
+      const dy = t.clientY - ts.startY;
+      setMapPan({
+        x: ts.origPanX + dx,
+        y: ts.origPanY + dy,
+      });
+    } else if (ts.mode === 'pinch' && e.touches.length === 2 && ts.initialDist > 0) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const ratio = dist / ts.initialDist;
+      const nextZoom = Math.max(0.25, Math.min(2.2, Number((ts.initialZoom * ratio).toFixed(2))));
+      setMapZoom(nextZoom);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    touchStateRef.current.mode = null;
+  };
+
   const resetMapView = () => {
-    setMapZoom(0.92);
-    setMapPan({ x: 24, y: 24 });
     setHighlightedRackId(null);
     setHighlightedProductId(null);
+    fitMapToViewport();
   };
 
   // ============================================================================
@@ -1028,6 +1267,7 @@ export default function App() {
     const defaults = {
       rack: {
         name: `RACK N-0${count}`,
+        subLabel: '',
         width: 68,
         height: 135,
         color: '#0f172a',
@@ -1036,6 +1276,7 @@ export default function App() {
       },
       aisle: {
         name: `AISLE 0${count}`,
+        subLabel: '',
         width: 56,
         height: 360,
         color: '#f8fafc',
@@ -1043,11 +1284,21 @@ export default function App() {
         shelvesCount: 0,
       },
       zone: {
-        name: `STAGING ZONE ${count}`,
-        width: 240,
-        height: 105,
+        name: `ZONE 0${count}`,
+        subLabel: 'Custom Area',
+        width: 220,
+        height: 100,
         color: '#eef2ff',
         borderColor: '#a5b4fc',
+        shelvesCount: 0,
+      },
+      label: {
+        name: `CUSTOM LABEL ${count}`,
+        subLabel: '',
+        width: 150,
+        height: 42,
+        color: '#ffffff',
+        borderColor: '#94a3b8',
         shelvesCount: 0,
       },
     };
@@ -1057,6 +1308,7 @@ export default function App() {
       id: `${type}-${Date.now()}`,
       type,
       name: cfg.name,
+      subLabel: cfg.subLabel,
       x: 140 + (count % 5) * 20,
       y: 140 + (count % 5) * 20,
       width: cfg.width,
@@ -1064,6 +1316,7 @@ export default function App() {
       color: cfg.color,
       borderColor: cfg.borderColor,
       shelvesCount: cfg.shelvesCount,
+      shelfNames: {},
       rotation: 0,
     };
 
@@ -1370,7 +1623,7 @@ export default function App() {
       (r) => r.productId === prod.id && r.status === 'pending'
     );
     if (existingPending) {
-      showToast('An empty stock request is already pending for this SKU.', 'amber');
+      showToast('Empty stock report already submitted to Admin.', 'amber');
       setDepletionModal({ open: false, product: null, note: '' });
       return;
     }
@@ -1390,6 +1643,11 @@ export default function App() {
       timestamp: new Date().toISOString(),
       status: 'pending',
     };
+
+    setRequests((prev) => [newReq, ...prev]);
+    setDepletionModal({ open: false, product: null, note: '' });
+    showToast(`Sent to Admin: ${prod.sku} empty stock request.`);
+  };
 
     setRequests((prev) => [newReq, ...prev]);
     setDepletionModal({ open: false, product: null, note: '' });
@@ -1700,30 +1958,30 @@ export default function App() {
               </span>
             </button>
 
-            <button
-              onClick={() => {
-                setActiveTab('requests');
-                setMobileMenuOpen(false);
-              }}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                activeTab === 'requests'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <AlertTriangle className="w-4 h-4" />
-                Empty Stock Requests
-              </span>
-              {pendingRequestsCount > 0 && (
-                <span className="text-[11px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
-                  {pendingRequestsCount}
-                </span>
-              )}
-            </button>
-
             {isAdmin && (
               <>
+                <button
+                  onClick={() => {
+                    setActiveTab('requests');
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    activeTab === 'requests'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <AlertTriangle className="w-4 h-4" />
+                    Empty Stock Requests
+                  </span>
+                  {pendingRequestsCount > 0 && (
+                    <span className="text-[11px] font-bold bg-amber-500 text-white px-2 py-0.5 rounded-full">
+                      {pendingRequestsCount}
+                    </span>
+                  )}
+                </button>
+
                 <button
                   onClick={() => {
                     setActiveTab('import');
@@ -1872,18 +2130,21 @@ export default function App() {
         {activeTab === 'map' && (
           <div className="flex-1 flex flex-col h-full overflow-hidden">
             {/* Top Map Toolbar */}
-            <header className="bg-white border-b border-slate-200/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
-              <div className="flex items-center gap-3">
-                <h2 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+            <header className="bg-white border-b border-slate-200/90 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <h2 className="font-bold text-slate-900 text-xs sm:text-base flex items-center gap-1.5 sm:gap-2">
                   <MapIcon className="w-4 h-4 text-indigo-600" />
-                  <span>Warehouse Floorplan</span>
+                  <span>Floorplan</span>
                 </h2>
 
                 {isAdmin ? (
-                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 sm:p-1 rounded-xl border border-slate-200/80">
                     <button
-                      onClick={() => setEditMode(false)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                      onClick={() => {
+                        setEditMode(false);
+                        setInlineRenameId(null);
+                      }}
+                      className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1 ${
                         !editMode
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -1894,7 +2155,7 @@ export default function App() {
                     </button>
                     <button
                       onClick={() => setEditMode(true)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                      className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1 ${
                         editMode
                           ? 'bg-slate-900 text-white shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -1905,38 +2166,45 @@ export default function App() {
                     </button>
                   </div>
                 ) : (
-                  <span className="text-xs bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-1 rounded-full font-medium">
-                    Click any rack to inspect shelf levels
+                  <span className="hidden sm:inline-flex text-xs bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-1 rounded-full font-medium">
+                    Tap any rack to view shelves
                   </span>
                 )}
               </div>
 
               {/* Map Action Tools */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {isAdmin && editMode && (
                   <>
                     <button
                       onClick={() => addFloorElement('rack')}
-                      className="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs"
+                      className="px-2 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1 shadow-xs"
                     >
                       <Plus className="w-3.5 h-3.5 text-indigo-400" />
                       Rack
                     </button>
                     <button
                       onClick={() => addFloorElement('aisle')}
-                      className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                      className="px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1"
                     >
                       <Plus className="w-3.5 h-3.5 text-slate-500" />
                       Aisle
                     </button>
                     <button
                       onClick={() => addFloorElement('zone')}
-                      className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                      className="px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1"
                     >
                       <Plus className="w-3.5 h-3.5 text-indigo-500" />
                       Zone
                     </button>
-                    <div className="h-5 w-px bg-slate-200 mx-0.5" />
+                    <button
+                      onClick={() => addFloorElement('label')}
+                      className="px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold flex items-center gap-1"
+                    >
+                      <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                      Label
+                    </button>
+                    <div className="hidden sm:block h-5 w-px bg-slate-200 mx-0.5" />
                   </>
                 )}
 
@@ -1954,7 +2222,9 @@ export default function App() {
                       className="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 rounded-lg text-xs font-semibold flex items-center gap-1.5"
                     >
                       <ImageIcon className="w-3.5 h-3.5" />
-                      {bgImage ? 'Change Reference' : 'Upload Reference Image'}
+                      <span className="hidden sm:inline">
+                        {bgImage ? 'Change Reference' : 'Upload Reference'}
+                      </span>
                     </button>
                     {bgImage && (
                       <button
@@ -1972,12 +2242,12 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Zoom & Snap Controls */}
+                {/* Zoom, Fit & Snap Controls */}
                 <div className="flex items-center bg-slate-100 rounded-xl border border-slate-200/80 p-0.5">
                   <button
                     onClick={() => setShowGrid(!showGrid)}
                     title="Toggle Blueprint Grid"
-                    className={`p-1.5 rounded-lg ${
+                    className={`hidden sm:block p-1.5 rounded-lg ${
                       showGrid ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'
                     }`}
                   >
@@ -1995,17 +2265,17 @@ export default function App() {
                     </button>
                   )}
                   <button
-                    onClick={() => setMapZoom((z) => Math.max(0.45, +(z - 0.1).toFixed(2)))}
+                    onClick={() => setMapZoom((z) => Math.max(0.25, +(z - 0.1).toFixed(2)))}
                     title="Zoom Out"
                     className="p-1.5 text-slate-600 hover:text-slate-900"
                   >
                     <ZoomOut className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-[11px] font-mono font-semibold px-1.5 text-slate-700">
+                  <span className="text-[11px] font-mono font-semibold px-1 text-slate-700">
                     {Math.round(mapZoom * 100)}%
                   </span>
                   <button
-                    onClick={() => setMapZoom((z) => Math.min(2.0, +(z + 0.1).toFixed(2)))}
+                    onClick={() => setMapZoom((z) => Math.min(2.2, +(z + 0.1).toFixed(2)))}
                     title="Zoom In"
                     className="p-1.5 text-slate-600 hover:text-slate-900"
                   >
@@ -2013,106 +2283,16 @@ export default function App() {
                   </button>
                   <button
                     onClick={resetMapView}
-                    title="Reset View"
-                    className="p-1.5 text-slate-600 hover:text-slate-900"
+                    title="Fit Entire Map to Screen"
+                    className="px-2 py-1 text-[11px] font-bold text-indigo-600 hover:bg-white rounded-lg flex items-center gap-1"
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
+                    <span>Fit</span>
                   </button>
                 </div>
               </div>
             </header>
-
-            {/* Reference Image Calibration Bar */}
-            {isAdmin && bgImage && showFloorplanPanel && (
-              <div className="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs border-b border-slate-800 z-20">
-                <div className="flex items-center gap-2 font-semibold text-indigo-300">
-                  <Layers className="w-4 h-4" />
-                  <span>Reference Image Overlay:</span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-2">
-                    <span className="text-slate-400">Opacity:</span>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1"
-                      step="0.05"
-                      value={bgConfig.opacity}
-                      onChange={(e) =>
-                        setBgConfig((p) => ({ ...p, opacity: parseFloat(e.target.value) }))
-                      }
-                      className="w-24 accent-indigo-400"
-                    />
-                    <span className="font-mono w-8">{Math.round(bgConfig.opacity * 100)}%</span>
-                  </label>
-
-                  <label className="flex items-center gap-2">
-                    <span className="text-slate-400">Scale:</span>
-                    <input
-                      type="range"
-                      min="0.4"
-                      max="2"
-                      step="0.05"
-                      value={bgConfig.scale}
-                      onChange={(e) =>
-                        setBgConfig((p) => ({ ...p, scale: parseFloat(e.target.value) }))
-                      }
-                      className="w-24 accent-indigo-400"
-                    />
-                    <span className="font-mono w-10">{Math.round(bgConfig.scale * 100)}%</span>
-                  </label>
-
-                  <div className="flex items-center gap-1">
-                    <span className="text-slate-400 mr-1">Align:</span>
-                    <button
-                      onClick={() => setBgConfig((p) => ({ ...p, offsetX: p.offsetX - 10 }))}
-                      className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
-                    >
-                      ←
-                    </button>
-                    <button
-                      onClick={() => setBgConfig((p) => ({ ...p, offsetX: p.offsetX + 10 }))}
-                      className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
-                    >
-                      →
-                    </button>
-                    <button
-                      onClick={() => setBgConfig((p) => ({ ...p, offsetY: p.offsetY - 10 }))}
-                      className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
-                    >
-                      ↑
-                    </button>
-                    <button
-                      onClick={() => setBgConfig((p) => ({ ...p, offsetY: p.offsetY + 10 }))}
-                      className="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 rounded"
-                    >
-                      ↓
-                    </button>
-                  </div>
-
-                  <button
-                    onClick={() => setBgConfig((p) => ({ ...p, visible: !p.visible }))}
-                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 font-medium"
-                  >
-                    {bgConfig.visible ? 'Hide' : 'Show'}
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setBgImage(null);
-                      setShowFloorplanPanel(false);
-                      showToast('Removed reference image.');
-                    }}
-                    className="px-2.5 py-1 rounded bg-rose-600/90 hover:bg-rose-600 text-white font-medium"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Interactive Map Viewport + Right Inspector Drawer */}
+            {/* Interactive Map Viewport + Right/Bottom Inspector Drawer */}
             <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
               <div
                 ref={mapContainerRef}
@@ -2120,84 +2300,103 @@ export default function App() {
                 onMouseMove={handleCanvasMouseMove}
                 onMouseUp={handleCanvasMouseUp}
                 onMouseLeave={handleCanvasMouseUp}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
                 data-canvas-bg="true"
-                className="flex-1 relative overflow-hidden bg-slate-100 cursor-grab active:cursor-grabbing"
+                className="flex-1 relative overflow-hidden bg-slate-100 cursor-grab active:cursor-grabbing touch-none"
               >
-                {/* Floating Map Search Overlay */}
-                <div className="absolute top-3.5 left-3.5 z-20 w-72 sm:w-80">
-                  <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/90 p-2">
-                    <div className="relative flex items-center">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Find SKU, item name, or rack..."
-                        className="w-full pl-9 pr-7 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"
-                      />
-                      {searchQuery && (
+                {/* Compact Non-Blocking Map Search Bar */}
+                <div className="absolute top-2.5 left-2.5 right-2.5 sm:right-auto sm:w-80 z-20">
+                  {!mapSearchOpen && !searchQuery ? (
+                    <button
+                      onClick={() => setMapSearchOpen(true)}
+                      className="bg-white/95 backdrop-blur-md hover:bg-white text-slate-700 px-3 py-2 rounded-xl shadow-md border border-slate-200/90 text-xs font-semibold flex items-center gap-2 transition-all"
+                    >
+                      <Search className="w-3.5 h-3.5 text-indigo-600" />
+                      <span>Find SKU or Rack...</span>
+                    </button>
+                  ) : (
+                    <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/90 p-2">
+                      <div className="relative flex items-center">
+                        <Search className="w-4 h-4 text-slate-400 absolute left-3" />
+                        <input
+                          type="text"
+                          autoFocus
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Search SKU, product, or rack..."
+                          className="w-full pl-9 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all"
+                        />
                         <button
                           onClick={() => {
                             setSearchQuery('');
+                            setMapSearchOpen(false);
                             setHighlightedRackId(null);
                             setHighlightedProductId(null);
                           }}
-                          className="absolute right-2.5 text-slate-400 hover:text-slate-700"
+                          className="absolute right-2.5 text-slate-400 hover:text-slate-700 p-0.5"
+                          title="Close Search"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+
+                      {searchQuery.trim() !== '' && (
+                        <div className="mt-1.5 max-h-44 overflow-y-auto divide-y divide-slate-100">
+                          {filteredInventory.length === 0 ? (
+                            <div className="py-3 text-center text-xs text-slate-500">
+                              No products match "{searchQuery}"
+                            </div>
+                          ) : (
+                            filteredInventory.map((prod) => {
+                              const rack = elements.find((e) => e.id === prod.rackId);
+                              const st = getStockStatus(prod.quantity, prod.minStock);
+                              return (
+                                <div
+                                  key={prod.id}
+                                  onClick={() => locateProductOnMap(prod)}
+                                  className="p-2 hover:bg-indigo-50/70 cursor-pointer rounded-xl transition-colors flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="font-bold text-xs text-indigo-700 font-mono">
+                                        {prod.sku}
+                                      </span>
+                                      <span
+                                        className={`text-[10px] px-1.5 py-0.2 rounded border font-semibold ${st.badge}`}
+                                      >
+                                        {prod.quantity}
+                                      </span>
+                                    </div>
+                                    <div className="text-xs text-slate-700 truncate font-medium">
+                                      {prod.name}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                                      <MapPin className="w-3 h-3 text-indigo-500" />
+                                      {rack
+                                        ? `${rack.name} • ${
+                                            rack.shelfNames?.[prod.shelfLevel] ||
+                                            `Shelf ${prod.shelfLevel}`
+                                          }`
+                                        : 'Unassigned'}
+                                    </div>
+                                  </div>
+                                  <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded-lg shrink-0">
+                                    Locate
+                                  </span>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
                       )}
                     </div>
-
-                    {searchQuery.trim() !== '' && (
-                      <div className="mt-1.5 max-h-56 overflow-y-auto divide-y divide-slate-100">
-                        {filteredInventory.length === 0 ? (
-                          <div className="py-3 text-center text-xs text-slate-500">
-                            No products match "{searchQuery}"
-                          </div>
-                        ) : (
-                          filteredInventory.map((prod) => {
-                            const rack = elements.find((e) => e.id === prod.rackId);
-                            const st = getStockStatus(prod.quantity, prod.minStock);
-                            return (
-                              <div
-                                key={prod.id}
-                                onClick={() => locateProductOnMap(prod)}
-                                className="p-2 hover:bg-indigo-50/70 cursor-pointer rounded-xl transition-colors flex items-center justify-between gap-2"
-                              >
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="font-bold text-xs text-indigo-700 font-mono">
-                                      {prod.sku}
-                                    </span>
-                                    <span
-                                      className={`text-[10px] px-1.5 py-0.2 rounded border font-semibold ${st.badge}`}
-                                    >
-                                      {prod.quantity}
-                                    </span>
-                                  </div>
-                                  <div className="text-xs text-slate-700 truncate font-medium">
-                                    {prod.name}
-                                  </div>
-                                  <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                    <MapPin className="w-3 h-3 text-indigo-500" />
-                                    {rack ? `${rack.name} • Shelf ${prod.shelfLevel}` : 'Unassigned'}
-                                  </div>
-                                </div>
-                                <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded-lg shrink-0">
-                                  Locate
-                                </span>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
 
                 {/* Floating Map Legend */}
-                <div className="absolute bottom-3.5 left-3.5 z-20 bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-xl shadow-sm border border-slate-200/90 flex flex-wrap items-center gap-3.5 text-[11px] font-semibold text-slate-600">
+                <div className="hidden sm:flex absolute bottom-3 left-3 z-20 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-sm border border-slate-200/90 flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
                   <span className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
                     In Stock
@@ -2261,15 +2460,16 @@ export default function App() {
                     />
                   )}
 
-                  {/* Floor Elements: Zones -> Aisles -> Racks */}
+                  {/* Floor Elements: Zones -> Aisles -> Labels -> Racks */}
                   {[...elements]
                     .sort((a, b) => {
-                      const order = { zone: 1, aisle: 2, rack: 3 };
+                      const order = { zone: 1, aisle: 2, label: 3, rack: 4 };
                       return (order[a.type] || 0) - (order[b.type] || 0);
                     })
                     .map((el) => {
                       const isSelected = selectedElementId === el.id;
                       const isHighlighted = highlightedRackId === el.id;
+                      const isEditingInline = isAdmin && inlineRenameId === el.id;
                       const rackInfo = el.type === 'rack' ? rackStatusMap[el.id] : null;
 
                       let statusStripeClass = 'bg-slate-400';
@@ -2284,6 +2484,7 @@ export default function App() {
                           <div
                             key={el.id}
                             onMouseDown={(e) => handleElementMouseDown(e, el, 'move')}
+                            onDoubleClick={(e) => handleElementDoubleClick(e, el)}
                             style={{
                               left: el.x,
                               top: el.y,
@@ -2292,13 +2493,36 @@ export default function App() {
                               backgroundColor: el.color || '#eff6ff',
                               borderColor: isSelected ? '#4f46e5' : el.borderColor || '#93c5fd',
                             }}
-                            className={`absolute border-2 border-dashed rounded-xl flex items-center justify-center p-2 transition-shadow ${
+                            className={`absolute border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-2 transition-shadow ${
                               isSelected ? 'ring-2 ring-indigo-500 z-10' : ''
                             } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
                           >
-                            <span className="text-[11px] font-bold tracking-widest text-slate-600 uppercase text-center">
-                              {el.name}
-                            </span>
+                            {isEditingInline ? (
+                              <input
+                                type="text"
+                                autoFocus
+                                value={inlineRenameValue}
+                                onChange={(e) => setInlineRenameValue(e.target.value)}
+                                onBlur={commitInlineRename}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitInlineRename();
+                                  if (e.key === 'Escape') setInlineRenameId(null);
+                                }}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                className="w-full max-w-[90%] px-2 py-0.5 text-center text-xs font-bold bg-white border border-indigo-500 rounded text-slate-900 focus:outline-none"
+                              />
+                            ) : (
+                              <>
+                                <span className="text-[11px] font-bold tracking-widest text-slate-700 uppercase text-center">
+                                  {el.name}
+                                </span>
+                                {el.subLabel && (
+                                  <span className="text-[10px] text-slate-500 mt-0.5 text-center">
+                                    {el.subLabel}
+                                  </span>
+                                )}
+                              </>
+                            )}
 
                             {isAdmin && editMode && isSelected && (
                               <div
@@ -2316,6 +2540,7 @@ export default function App() {
                           <div
                             key={el.id}
                             onMouseDown={(e) => handleElementMouseDown(e, el, 'move')}
+                            onDoubleClick={(e) => handleElementDoubleClick(e, el)}
                             style={{
                               left: el.x,
                               top: el.y,
@@ -2328,14 +2553,85 @@ export default function App() {
                               isSelected ? 'ring-2 ring-indigo-500 z-10' : ''
                             } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
                           >
-                            <span
-                              style={{
-                                writingMode: isVertical ? 'vertical-rl' : 'horizontal-tb',
-                              }}
-                              className="text-[10px] font-bold tracking-widest text-slate-400 uppercase"
-                            >
-                              {el.name}
-                            </span>
+                            {isEditingInline ? (
+                              <input
+                                type="text"
+                                autoFocus
+                                value={inlineRenameValue}
+                                onChange={(e) => setInlineRenameValue(e.target.value)}
+                                onBlur={commitInlineRename}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitInlineRename();
+                                  if (e.key === 'Escape') setInlineRenameId(null);
+                                }}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                className="w-28 px-1.5 py-0.5 text-center text-[11px] font-bold bg-white border border-indigo-500 rounded text-slate-900 z-30 focus:outline-none"
+                              />
+                            ) : (
+                              <span
+                                style={{
+                                  writingMode: isVertical ? 'vertical-rl' : 'horizontal-tb',
+                                }}
+                                className="text-[10px] font-bold tracking-widest text-slate-400 uppercase"
+                              >
+                                {el.name}
+                              </span>
+                            )}
+
+                            {isAdmin && editMode && isSelected && (
+                              <div
+                                onMouseDown={(e) => handleElementMouseDown(e, el, 'resize')}
+                                className="w-3.5 h-3.5 bg-indigo-600 border-2 border-white rounded-full absolute -bottom-1.5 -right-1.5 cursor-nwse-resize shadow"
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+
+                      if (el.type === 'label') {
+                        return (
+                          <div
+                            key={el.id}
+                            onMouseDown={(e) => handleElementMouseDown(e, el, 'move')}
+                            onDoubleClick={(e) => handleElementDoubleClick(e, el)}
+                            style={{
+                              left: el.x,
+                              top: el.y,
+                              width: el.width,
+                              height: el.height,
+                              backgroundColor: el.color || '#ffffff',
+                              borderColor: isSelected ? '#4f46e5' : el.borderColor || '#94a3b8',
+                            }}
+                            className={`absolute border rounded-lg shadow-2xs flex flex-col items-center justify-center px-2 ${
+                              isSelected ? 'ring-2 ring-indigo-500 z-20' : 'z-10'
+                            } ${isAdmin && editMode ? 'cursor-move' : 'cursor-pointer'}`}
+                          >
+                            {isEditingInline ? (
+                              <input
+                                type="text"
+                                autoFocus
+                                value={inlineRenameValue}
+                                onChange={(e) => setInlineRenameValue(e.target.value)}
+                                onBlur={commitInlineRename}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitInlineRename();
+                                  if (e.key === 'Escape') setInlineRenameId(null);
+                                }}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                className="w-full px-1.5 py-0.5 text-center text-xs font-bold bg-white border border-indigo-500 rounded text-slate-900 focus:outline-none"
+                              />
+                            ) : (
+                              <>
+                                <span className="text-[11px] font-bold text-slate-800 tracking-wide text-center leading-tight">
+                                  {el.name}
+                                </span>
+                                {el.subLabel && (
+                                  <span className="text-[9px] text-slate-500 text-center">
+                                    {el.subLabel}
+                                  </span>
+                                )}
+                              </>
+                            )}
 
                             {isAdmin && editMode && isSelected && (
                               <div
@@ -2352,6 +2648,7 @@ export default function App() {
                         <div
                           key={el.id}
                           onMouseDown={(e) => handleElementMouseDown(e, el, 'move')}
+                          onDoubleClick={(e) => handleElementDoubleClick(e, el)}
                           style={{
                             left: el.x,
                             top: el.y,
@@ -2370,16 +2667,39 @@ export default function App() {
                           <div className={`h-2 w-full ${statusStripeClass}`} />
 
                           <div className="px-1 py-1 text-center flex-1 flex flex-col items-center justify-center">
-                            <span className="text-[10px] font-bold text-white leading-tight tracking-tight break-words">
-                              {el.name}
-                            </span>
-                            <span className="text-[9px] text-slate-400 mt-0.5 font-mono">
-                              {el.shelvesCount || 4} Lvls
-                            </span>
-                            {rackInfo && rackInfo.count > 0 && (
-                              <span className="mt-1 text-[9px] bg-white/10 text-slate-100 px-1.5 py-0.2 rounded font-semibold">
-                                {rackInfo.count} SKU{rackInfo.count > 1 ? 's' : ''}
-                              </span>
+                            {isEditingInline ? (
+                              <input
+                                type="text"
+                                autoFocus
+                                value={inlineRenameValue}
+                                onChange={(e) => setInlineRenameValue(e.target.value)}
+                                onBlur={commitInlineRename}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') commitInlineRename();
+                                  if (e.key === 'Escape') setInlineRenameId(null);
+                                }}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                className="w-full px-1 py-0.5 text-center text-[10px] font-bold bg-white border border-indigo-400 rounded text-slate-900 focus:outline-none"
+                              />
+                            ) : (
+                              <>
+                                <span className="text-[10px] font-bold text-white leading-tight tracking-tight break-words">
+                                  {el.name}
+                                </span>
+                                {el.subLabel && (
+                                  <span className="text-[8px] text-indigo-300 leading-tight truncate max-w-full">
+                                    {el.subLabel}
+                                  </span>
+                                )}
+                                <span className="text-[9px] text-slate-400 mt-0.5 font-mono">
+                                  {el.shelvesCount || 4} Lvls
+                                </span>
+                                {rackInfo && rackInfo.count > 0 && (
+                                  <span className="mt-1 text-[9px] bg-white/10 text-slate-100 px-1.5 py-0.2 rounded font-semibold">
+                                    {rackInfo.count} SKU{rackInfo.count > 1 ? 's' : ''}
+                                  </span>
+                                )}
+                              </>
                             )}
                           </div>
 
@@ -2401,8 +2721,16 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Right Sidebar: Rack & Shelf Cross-Section Inspector */}
-              <aside className="w-full lg:w-96 bg-white border-t lg:border-t-0 lg:border-l border-slate-200/90 flex flex-col h-80 lg:h-full shrink-0 z-20">
+              {/* Right Sidebar (Desktop) / Collapsible Bottom-Sheet Drawer (Mobile) */}
+              <aside
+                className={`${
+                  !selectedElement
+                    ? 'hidden lg:flex'
+                    : mobileInspectorExpanded
+                    ? 'flex h-[52vh] lg:h-full'
+                    : 'flex h-14 lg:h-full'
+                } w-full lg:w-96 bg-white border-t lg:border-t-0 lg:border-l border-slate-200/90 flex-col shrink-0 z-20 transition-all shadow-lg lg:shadow-none`}
+              >
                 {!selectedElement ? (
                   <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-500">
                     <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200/80 flex items-center justify-center mb-3">
@@ -2417,17 +2745,41 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="flex-1 flex flex-col h-full overflow-hidden">
-                    {/* Inspector Header */}
-                    <div className="p-4 border-b border-slate-100 bg-white flex items-center justify-between">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
-                          {selectedElement.type}
-                        </span>
-                        <h3 className="font-bold text-slate-900 text-base mt-1">
+                    {/* Inspector Header (Tappable on mobile to expand/collapse) */}
+                    <div
+                      onClick={() => setMobileInspectorExpanded((v) => !v)}
+                      className="px-4 py-3 border-b border-slate-100 bg-white flex items-center justify-between cursor-pointer lg:cursor-default"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
+                            {selectedElement.type}
+                          </span>
+                          {selectedElement.subLabel && (
+                            <span className="text-[11px] text-slate-500 truncate">
+                              {selectedElement.subLabel}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-bold text-slate-900 text-sm sm:text-base mt-0.5 truncate">
                           {selectedElement.name}
                         </h3>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div
+                        className="flex items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          onClick={() => setMobileInspectorExpanded((v) => !v)}
+                          title={mobileInspectorExpanded ? 'Collapse Panel' : 'Expand Panel'}
+                          className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+                        >
+                          {mobileInspectorExpanded ? (
+                            <ChevronDown className="w-4 h-4" />
+                          ) : (
+                            <ChevronUp className="w-4 h-4" />
+                          )}
+                        </button>
                         {isAdmin && (
                           <>
                             <button
@@ -2464,26 +2816,43 @@ export default function App() {
 
                     {/* Inspector Body */}
                     <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                      {/* Admin Properties Box */}
+                      {/* Admin Properties Box — Rename Anything */}
                       {isAdmin && (
                         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
                           <div className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                            <span>Configuration</span>
+                            <span>Rename &amp; Dimensions</span>
                             <span className="text-[10px] font-mono text-slate-400">
                               X:{selectedElement.x} Y:{selectedElement.y}
                             </span>
                           </div>
 
-                          <div>
-                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                              Name / Identifier
-                            </label>
-                            <input
-                              type="text"
-                              value={selectedElement.name}
-                              onChange={(e) => updateSelectedElement({ name: e.target.value })}
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
-                            />
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Primary Name
+                              </label>
+                              <input
+                                type="text"
+                                value={selectedElement.name}
+                                onChange={(e) => updateSelectedElement({ name: e.target.value })}
+                                placeholder="e.g., RACK A-01"
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                Sub-Label / Notes
+                              </label>
+                              <input
+                                type="text"
+                                value={selectedElement.subLabel || ''}
+                                onChange={(e) =>
+                                  updateSelectedElement({ subLabel: e.target.value })
+                                }
+                                placeholder="e.g., Heavy Pallets"
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+                              />
+                            </div>
                           </div>
 
                           <div className="grid grid-cols-3 gap-2">
@@ -2557,7 +2926,7 @@ export default function App() {
                         </div>
                       )}
 
-                      {/* Vertical Shelf Cross-Section */}
+                      {/* Vertical Shelf Cross-Section (with Custom Shelf Level Naming for Admin) */}
                       {selectedElement.type === 'rack' && (
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
@@ -2591,23 +2960,51 @@ export default function App() {
                               (i) =>
                                 i.rackId === selectedElement.id && Number(i.shelfLevel) === level
                             );
+                            const customShelfName = selectedElement.shelfNames?.[level] || '';
 
                             return (
                               <div
                                 key={level}
                                 className="rounded-xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs"
                               >
-                                <div className="bg-slate-50 px-3 py-1.5 border-b border-slate-200/80 flex items-center justify-between">
-                                  <span className="text-xs font-bold text-slate-700">
-                                    Level {level}{' '}
-                                    <span className="text-[10px] font-normal text-slate-400">
-                                      {level === 1
-                                        ? '(Floor)'
-                                        : level === (selectedElement.shelvesCount || 4)
-                                        ? '(Top)'
-                                        : ''}
-                                    </span>
-                                  </span>
+                                <div className="bg-slate-50 px-3 py-1.5 border-b border-slate-200/80 flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                                    {isAdmin ? (
+                                      <input
+                                        type="text"
+                                        value={customShelfName}
+                                        onChange={(e) =>
+                                          updateSelectedElement({
+                                            shelfNames: {
+                                              ...(selectedElement.shelfNames || {}),
+                                              [level]: e.target.value,
+                                            },
+                                          })
+                                        }
+                                        placeholder={`Level ${level}${
+                                          level === 1
+                                            ? ' (Floor)'
+                                            : level === (selectedElement.shelvesCount || 4)
+                                            ? ' (Top)'
+                                            : ''
+                                        }`}
+                                        className="w-full bg-transparent hover:bg-white focus:bg-white px-1.5 py-0.5 rounded border border-transparent focus:border-indigo-400 text-xs font-bold text-slate-700 placeholder-slate-600 focus:outline-none"
+                                      />
+                                    ) : (
+                                      <span className="text-xs font-bold text-slate-700 truncate">
+                                        {customShelfName || `Level ${level}`}{' '}
+                                        {!customShelfName && (
+                                          <span className="text-[10px] font-normal text-slate-400">
+                                            {level === 1
+                                              ? '(Floor)'
+                                              : level === (selectedElement.shelvesCount || 4)
+                                              ? '(Top)'
+                                              : ''}
+                                          </span>
+                                        )}
+                                      </span>
+                                    )}
+                                  </div>
                                   {isAdmin && (
                                     <button
                                       onClick={() =>
@@ -2619,7 +3016,7 @@ export default function App() {
                                           presetShelf: level,
                                         })
                                       }
-                                      className="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-0.5"
+                                      className="text-[11px] font-semibold text-indigo-600 hover:underline flex items-center gap-0.5 shrink-0"
                                     >
                                       <Plus className="w-3 h-3" /> Add
                                     </button>
@@ -2984,16 +3381,14 @@ export default function App() {
         )}
 
         {/* ----------------------------------------------------------------------
-            TAB 3: EMPTY STOCK REQUESTS & ADMIN APPROVALS
+            TAB 3: EMPTY STOCK REQUESTS & ADMIN APPROVALS (ADMIN ONLY)
         ---------------------------------------------------------------------- */}
-        {activeTab === 'requests' && (
+        {activeTab === 'requests' && isAdmin && (
           <div className="flex-1 flex flex-col h-full overflow-hidden">
             <header className="bg-white border-b border-slate-200/90 px-6 py-4 shrink-0">
               <h2 className="text-lg font-bold text-slate-900">Empty Stock Requests</h2>
               <p className="text-xs text-slate-500">
-                {isAdmin
-                  ? 'Approve floor reports to automatically set stock to 0 and mark the shelf empty.'
-                  : 'Submitted empty-shelf notifications awaiting administrator approval.'}
+                Approve floor reports to automatically set stock to 0 and mark the shelf empty.
               </p>
             </header>
 
@@ -3168,11 +3563,33 @@ export default function App() {
         {activeTab === 'access' && isAdmin && (
           <div className="flex-1 overflow-auto p-4 sm:p-8">
             <div className="max-w-2xl mx-auto space-y-6">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">Floor Staff Access &amp; Settings</h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Manage credentials for Floor Staff accounts (view-only map, SKU search, and empty-stock reporting).
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900">Floor Staff Access &amp; Settings</h2>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Manage credentials for Floor Staff accounts (view-only map, SKU search, and empty-stock reporting).
+                  </p>
+                </div>
+
+                <div
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                    cloudSynced
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {cloudSynced ? (
+                    <>
+                      <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Cloud Synced (Phone &amp; PC)</span>
+                    </>
+                  ) : (
+                    <>
+                      <CloudOff className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Device Storage Mode</span>
+                    </>
+                  )}
+                </div>
               </div>
 
               <form
@@ -3186,7 +3603,7 @@ export default function App() {
                   <div>
                     <h3 className="font-bold text-slate-900 text-sm">Floor Staff Login Credentials</h3>
                     <p className="text-xs text-slate-500">
-                      Share these credentials securely with warehouse floor operators.
+                      Changes sync automatically across desktop and mobile devices.
                     </p>
                   </div>
                 </div>
