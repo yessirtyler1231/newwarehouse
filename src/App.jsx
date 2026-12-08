@@ -39,38 +39,11 @@ import {
   RotateCw,
   Crosshair,
   Users,
-  Cloud,
-  CloudOff,
+  HardDrive,
   Tag,
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import { initializeApp, getApps } from 'firebase/app';
-import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, doc, setDoc, onSnapshot } from 'firebase/firestore';
-
-// ============================================================================
-// FIREBASE CLOUD SYNC INITIALIZATION (CROSS-DEVICE PHONE & DESKTOP)
-// ============================================================================
-
-let firebaseApp = null;
-let firebaseAuth = null;
-let firebaseDb = null;
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'warehouse-stocking-app';
-
-try {
-  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-    const parsedConfig =
-      typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-    if (parsedConfig && parsedConfig.apiKey) {
-      firebaseApp = getApps().length === 0 ? initializeApp(parsedConfig) : getApps()[0];
-      firebaseAuth = getAuth(firebaseApp);
-      firebaseDb = getFirestore(firebaseApp);
-    }
-  }
-} catch (err) {
-  console.warn('Firebase config unavailable, using local fallback:', err);
-}
 
 // ============================================================================
 // INITIAL BLUEPRINT & SEED DATA
@@ -655,11 +628,6 @@ const parseCSV = (text) => {
 // ============================================================================
 
 export default function App() {
-  // Firebase Cloud Auth & Sync Status
-  const [fbUser, setFbUser] = useState(null);
-  const [cloudSynced, setCloudSynced] = useState(false);
-  const isRemoteApplyingRef = useRef(false);
-
   // Authentication & Credentials State
   const [user, setUser] = useState(null); // { username, displayName, role: 'admin' | 'user' }
   const [loginUsername, setLoginUsername] = useState('');
@@ -787,97 +755,7 @@ export default function App() {
   const hasAutoFittedRef = useRef(false);
 
   // ============================================================================
-  // FIREBASE AUTH & REAL-TIME CROSS-DEVICE SYNC (STAFF CREDS, LAYOUT, STOCK)
-  // ============================================================================
-
-  useEffect(() => {
-    if (!firebaseAuth) return;
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(firebaseAuth, __initial_auth_token);
-        } else {
-          await signInAnonymously(firebaseAuth);
-        }
-      } catch (e) {
-        console.warn('Cloud auth error:', e);
-      }
-    };
-    initAuth();
-    const unsub = onAuthStateChanged(firebaseAuth, (u) => setFbUser(u));
-    return () => unsub();
-  }, []);
-
-  useEffect(() => {
-    if (!firebaseDb || !fbUser) return;
-    const stateDocRef = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'warehouse_state', 'main');
-
-    const unsub = onSnapshot(
-      stateDocRef,
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          isRemoteApplyingRef.current = true;
-          if (data.staffCreds && data.staffCreds.username) {
-            setStaffCreds(data.staffCreds);
-            setStaffUserDraft(data.staffCreds.username);
-            setStaffPassDraft(data.staffCreds.password);
-          }
-          if (Array.isArray(data.elements) && data.elements.length > 0) {
-            setElements(data.elements);
-          }
-          if (Array.isArray(data.inventory)) {
-            setInventory(data.inventory);
-          }
-          if (Array.isArray(data.requests)) {
-            setRequests(data.requests);
-          }
-          if (data.bgImage !== undefined) {
-            setBgImage(data.bgImage || null);
-          }
-          if (data.bgConfig) {
-            setBgConfig(data.bgConfig);
-          }
-          setCloudSynced(true);
-          setTimeout(() => {
-            isRemoteApplyingRef.current = false;
-          }, 120);
-        } else {
-          setDoc(
-            stateDocRef,
-            {
-              staffCreds,
-              elements,
-              inventory,
-              requests,
-              bgConfig,
-              updatedAt: Date.now(),
-            },
-            { merge: true }
-          )
-            .then(() => setCloudSynced(true))
-            .catch(() => {});
-        }
-      },
-      (err) => {
-        console.warn('Cloud sync listener error:', err);
-        setCloudSynced(false);
-      }
-    );
-
-    return () => unsub();
-  }, [fbUser]);
-
-  const syncStateToCloud = (patch) => {
-    if (!firebaseDb || !fbUser || isRemoteApplyingRef.current) return;
-    const stateDocRef = doc(firebaseDb, 'artifacts', appId, 'public', 'data', 'warehouse_state', 'main');
-    setDoc(stateDocRef, { ...patch, updatedAt: Date.now() }, { merge: true }).catch((e) =>
-      console.warn('Cloud write skipped:', e)
-    );
-  };
-
-  // ============================================================================
-  // PERSISTENCE EFFECTS (LOCAL + CLOUD)
+  // PERSISTENCE EFFECTS (LOCAL STORAGE)
   // ============================================================================
 
   useEffect(() => {
@@ -886,7 +764,6 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
-    syncStateToCloud({ elements });
   }, [elements]);
 
   useEffect(() => {
@@ -895,7 +772,6 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
-    syncStateToCloud({ inventory });
   }, [inventory]);
 
   useEffect(() => {
@@ -904,7 +780,6 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
-    syncStateToCloud({ requests });
   }, [requests]);
 
   useEffect(() => {
@@ -913,7 +788,6 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
-    syncStateToCloud({ staffCreds });
   }, [staffCreds]);
 
   useEffect(() => {
@@ -926,9 +800,6 @@ export default function App() {
     } catch {
       showToast('Reference image is large; active for current session.', 'amber');
     }
-    if (bgImage === null || (typeof bgImage === 'string' && bgImage.length < 750000)) {
-      syncStateToCloud({ bgImage: bgImage || null });
-    }
   }, [bgImage]);
 
   useEffect(() => {
@@ -937,7 +808,6 @@ export default function App() {
     } catch (e) {
       console.error(e);
     }
-    syncStateToCloud({ bgConfig });
   }, [bgConfig]);
 
   // ============================================================================
@@ -3741,17 +3611,8 @@ export default function App() {
                       : 'bg-slate-100 text-slate-600 border-slate-200'
                   }`}
                 >
-                  {cloudSynced ? (
-                    <>
-                      <Cloud className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Cloud Synced (Phone &amp; PC)</span>
-                    </>
-                  ) : (
-                    <>
-                      <CloudOff className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Device Storage Mode</span>
-                    </>
-                  )}
+                  <HardDrive className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Local Browser Storage</span>
                 </div>
               </div>
 
@@ -3766,7 +3627,7 @@ export default function App() {
                   <div>
                     <h3 className="font-bold text-slate-900 text-sm">Floor Staff Login Credentials</h3>
                     <p className="text-xs text-slate-500">
-                      Changes sync automatically across desktop and mobile devices.
+                      Saved locally in this browser for Floor Staff sign-in.
                     </p>
                   </div>
                 </div>
@@ -3909,7 +3770,7 @@ export default function App() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs"
+                  className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-2xs"
                 >
                   Submit Empty Request
                 </button>
@@ -3923,28 +3784,30 @@ export default function App() {
 }
 
 // ============================================================================
-// SUB-COMPONENT: PRODUCT ADD / EDIT MODAL
+// PRODUCT FORM MODAL COMPONENT (ADMIN ADD / EDIT SKU)
 // ============================================================================
 
 function ProductFormModal({ mode, product, presetRackId, presetShelf, racks, onClose, onSave }) {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     sku: product?.sku || '',
     name: product?.name || '',
     category: product?.category || 'Drinkware',
     barcode: product?.barcode || '',
-    quantity: product?.quantity ?? 50,
+    quantity: product?.quantity ?? 25,
     minStock: product?.minStock ?? 15,
-    rackId: product?.rackId || presetRackId || (racks[0]?.id ?? ''),
+    rackId: product?.rackId || presetRackId || racks[0]?.id || '',
     shelfLevel: product?.shelfLevel || presetShelf || 1,
     binCode: product?.binCode || '',
-  });
+  }));
 
-  const selectedRack = racks.find((r) => r.id === formData.rackId);
-  const maxShelves = selectedRack?.shelvesCount || 4;
+  const [error, setError] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.sku.trim() || !formData.name.trim()) return;
+    if (!formData.sku.trim() || !formData.name.trim()) {
+      setError('SKU and Product Name are required.');
+      return;
+    }
     onSave(formData);
   };
 
@@ -3952,8 +3815,8 @@ function ProductFormModal({ mode, product, presetRackId, presetShelf, racks, onC
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
         <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900 text-sm">
-            {mode === 'add' ? 'Assign Product to Shelf' : `Edit SKU: ${product?.sku}`}
+          <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+            {mode === 'add' ? 'Add New Warehouse Product' : `Edit Product — ${product?.sku}`}
           </h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700">
             <X className="w-4 h-4" />
@@ -3961,26 +3824,33 @@ function ProductFormModal({ mode, product, presetRackId, presetShelf, racks, onC
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {error && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">SKU Code *</label>
               <input
                 type="text"
                 required
                 value={formData.sku}
-                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                placeholder="e.g., SUB-1050"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 font-mono"
+                onChange={(e) => setFormData((p) => ({ ...p, sku: e.target.value }))}
+                placeholder="e.g., SUB-3001"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:border-indigo-500"
               />
             </div>
+
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Barcode / UPC</label>
+              <label className="block font-semibold text-slate-700 mb-1">Category</label>
               <input
                 type="text"
-                value={formData.barcode}
-                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                placeholder="e.g., 89012345678"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 font-mono"
+                value={formData.category}
+                onChange={(e) => setFormData((p) => ({ ...p, category: e.target.value }))}
+                placeholder="e.g., Drinkware, Apparel"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
               />
             </div>
           </div>
@@ -3991,95 +3861,89 @@ function ProductFormModal({ mode, product, presetRackId, presetShelf, racks, onC
               type="text"
               required
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g., 11oz White Sublimation Mug (Case of 36)"
+              onChange={(e) => setFormData((p) => ({ ...p, name: e.target.value }))}
+              placeholder="e.g., 11oz Sublimation Ceramic Mug (Box of 36)"
               className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Category</label>
-              <input
-                type="text"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Quantity</label>
+              <label className="block font-semibold text-slate-700 mb-1">Stock Quantity</label>
               <input
                 type="number"
                 min="0"
                 value={formData.quantity}
-                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 font-mono"
+                onChange={(e) => setFormData((p) => ({ ...p, quantity: e.target.value }))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:border-indigo-500"
               />
             </div>
+
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Low Alert Level</label>
+              <label className="block font-semibold text-slate-700 mb-1">Low Stock Alert</label>
               <input
                 type="number"
                 min="0"
                 value={formData.minStock}
-                onChange={(e) => setFormData({ ...formData, minStock: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 font-mono"
+                onChange={(e) => setFormData((p) => ({ ...p, minStock: e.target.value }))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Barcode / EAN</label>
+              <input
+                type="text"
+                value={formData.barcode}
+                onChange={(e) => setFormData((p) => ({ ...p, barcode: e.target.value }))}
+                placeholder="Optional"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:border-indigo-500"
               />
             </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-indigo-50/60 border border-indigo-100 space-y-3">
-            <div className="font-bold text-indigo-900 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Floorplan Location</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 border-t border-slate-100">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Assigned Rack</label>
+              <select
+                value={formData.rackId}
+                onChange={(e) => setFormData((p) => ({ ...p, rackId: e.target.value }))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-indigo-500"
+              >
+                <option value="">-- Unassigned --</option>
+                {racks.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Rack</label>
-                <select
-                  value={formData.rackId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, rackId: e.target.value, shelfLevel: 1 })
-                  }
-                  className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="">-- Unassigned --</option>
-                  {racks.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Shelf Level</label>
-                <select
-                  value={formData.shelfLevel}
-                  onChange={(e) => setFormData({ ...formData, shelfLevel: Number(e.target.value) })}
-                  className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500"
-                >
-                  {Array.from({ length: maxShelves }, (_, i) => i + 1).map((lvl) => (
-                    <option key={lvl} value={lvl}>
-                      Level {lvl} {lvl === 1 ? '(Floor)' : lvl === maxShelves ? '(Top)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Bin Code</label>
-                <input
-                  type="text"
-                  value={formData.binCode}
-                  onChange={(e) => setFormData({ ...formData, binCode: e.target.value })}
-                  placeholder="Auto"
-                  className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-indigo-500 font-mono"
-                />
-              </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Shelf Level</label>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                value={formData.shelfLevel}
+                onChange={(e) => setFormData((p) => ({ ...p, shelfLevel: e.target.value }))}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Bin Code</label>
+              <input
+                type="text"
+                value={formData.binCode}
+                onChange={(e) => setFormData((p) => ({ ...p, binCode: e.target.value }))}
+                placeholder="Auto-generated"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono focus:outline-none focus:border-indigo-500"
+              />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
@@ -4089,9 +3953,9 @@ function ProductFormModal({ mode, product, presetRackId, presetShelf, racks, onC
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shadow-2xs"
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shadow-2xs"
             >
-              {mode === 'add' ? 'Save Product' : 'Update Product'}
+              {mode === 'add' ? 'Save & Place on Map' : 'Save Changes'}
             </button>
           </div>
         </form>
